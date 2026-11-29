@@ -1,6 +1,7 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { formatDateTime, formatMoney } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { ORDER_SOURCE, ORDER_STATUS, PAYMENT_STATUS } from "@/lib/status";
 import { pageNumber, sanitizeSearch } from "@/lib/search";
@@ -14,11 +15,15 @@ import { Pagination } from "@/components/ui/pagination";
 import Link from "next/link";
 import type { OrderStatus } from "@/types/domain";
 
-export const metadata = { title: "Commandes" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Commandes") };
+}
 const PAGE = 30;
 
 export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
+  const { t, tn, f } = await getI18n();
   const sp = await searchParams;
   const q = sanitizeSearch(param(sp.q));
   const status = param(sp.status);
@@ -35,26 +40,26 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
   return (
     <PageContainer>
-      <PageHeader title="Commandes" description="Toutes les commandes des boutiques (lecture). Les modifications se font par la boutique." />
+      <PageHeader title={t("Commandes")} description={t("Toutes les commandes des boutiques (lecture). Les modifications se font par la boutique.")} />
       <Panel>
         <div className="flex flex-wrap justify-end gap-2 border-b border-line px-5 py-2.5">
-          <ParamSelect param="status" label="Statut" options={[{ value: "", label: "Tous statuts" }, ...Object.entries(ORDER_STATUS).map(([value, m]) => ({ value, label: m.label }))]} />
-          <SearchInput placeholder="Référence, client, téléphone" />
+          <ParamSelect param="status" label={t("Statut")} options={[{ value: "", label: t("Tous statuts") }, ...Object.entries(ORDER_STATUS).map(([value, m]) => ({ value, label: t(m.label) }))]} />
+          <SearchInput placeholder={t("Référence, client, téléphone")} />
         </div>
         {!orders?.length ? (
-          <EmptyState title="Aucune commande" />
+          <EmptyState title={t("Aucune commande")} />
         ) : (
           <>
             <TableWrap>
               <Table>
                 <THead>
                   <tr>
-                    <TH>Commande</TH>
-                    <TH>Boutique</TH>
-                    <TH className="hidden md:table-cell">Client</TH>
-                    <TH>Statut</TH>
-                    <TH className="hidden lg:table-cell">Paiement</TH>
-                    <TH align="right">Total</TH>
+                    <TH>{t("Commande")}</TH>
+                    <TH>{t("Boutique")}</TH>
+                    <TH className="hidden md:table-cell">{t("Client")}</TH>
+                    <TH>{t("Statut")}</TH>
+                    <TH className="hidden lg:table-cell">{t("Paiement")}</TH>
+                    <TH align="right">{t("Total")}</TH>
                   </tr>
                 </THead>
                 <tbody>
@@ -63,11 +68,11 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                       <TD>
                         <p className="font-medium">{o.reference}</p>
                         <p className="flex items-center gap-1.5 text-xs text-ink-3">
-                          <Tag>{ORDER_SOURCE[o.source]}</Tag> {formatDateTime(o.created_at)}
+                          <Tag>{t(ORDER_SOURCE[o.source])}</Tag> {f.dateTime(o.created_at)}
                         </p>
                         {o.current_job_id ? (
                           <Link href={`/admin/deliveries/${o.current_job_id}`} className="text-xs text-accent hover:underline">
-                            Voir la course
+                            {t("Voir la course")}
                           </Link>
                         ) : null}
                       </TD>
@@ -82,7 +87,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                       <TD className="hidden lg:table-cell">
                         <StatusBadge map={PAYMENT_STATUS} value={o.payment_status} />
                       </TD>
-                      <TD align="right">{formatMoney(o.total, o.currency)}</TD>
+                      <TD align="right">{f.money(o.total, o.currency)}</TD>
                     </TR>
                   ))}
                 </tbody>

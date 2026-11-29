@@ -1,7 +1,8 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { setPlatformAdminAction, setUserSuspensionAction } from "@/lib/actions/admin";
-import { formatDate } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { pageNumber, sanitizeSearch } from "@/lib/search";
 import { param } from "@/lib/utils";
@@ -13,11 +14,15 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 import { ConfirmAction } from "@/components/admin/confirm-action";
 
-export const metadata = { title: "Utilisateurs" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Utilisateurs") };
+}
 const PAGE = 30;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireAdmin();
+  const { t, tn, f } = await getI18n();
   const sp = await searchParams;
   const q = sanitizeSearch(param(sp.q));
   const page = pageNumber(param(sp.page));
@@ -29,30 +34,30 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   const [{ data: members }, { data: couriers }] = ids.length
     ? await Promise.all([
         supabase.from("store_members").select("user_id, role, stores(name)").in("user_id", ids),
-        supabase.from("couriers").select("user_id, kind, account_status").in("user_id", ids),
+        supabase.from("couriers").select("user_id, account_status").in("user_id", ids),
       ])
     : [{ data: [] }, { data: [] }];
 
   return (
     <PageContainer>
-      <PageHeader title="Utilisateurs" description="Comptes de la plateforme. La suspension bloque l'accès à tous les espaces." />
+      <PageHeader title={t("Utilisateurs")} description={t("Comptes de la plateforme. La suspension bloque l'accès à tous les espaces.")} />
       <Panel>
         <div className="flex justify-end border-b border-line px-5 py-2.5">
-          <SearchInput placeholder="Nom, e-mail, téléphone" />
+          <SearchInput placeholder={t("Nom, e-mail, téléphone")} />
         </div>
         {!users?.length ? (
-          <EmptyState title="Aucun utilisateur" />
+          <EmptyState title={t("Aucun utilisateur")} />
         ) : (
           <>
             <TableWrap>
               <Table>
                 <THead>
                   <tr>
-                    <TH>Utilisateur</TH>
-                    <TH>Rôles</TH>
-                    <TH className="hidden md:table-cell">Inscription</TH>
-                    <TH>Statut</TH>
-                    <TH align="right">Actions</TH>
+                    <TH>{t("Utilisateur")}</TH>
+                    <TH>{t("Rôles")}</TH>
+                    <TH className="hidden md:table-cell">{t("Inscription")}</TH>
+                    <TH>{t("Statut")}</TH>
+                    <TH align="right">{t("Actions")}</TH>
                   </tr>
                 </THead>
                 <tbody>
@@ -71,35 +76,35 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                         </TD>
                         <TD>
                           <div className="flex flex-wrap gap-1">
-                            {u.is_platform_admin ? <Badge tone="accent" dot={false}>Admin</Badge> : null}
+                            {u.is_platform_admin ? <Badge tone="accent" dot={false}>{t("Admin")}</Badge> : null}
                             {m.map((x, i) => (
                               <Badge key={i} tone="neutral" dot={false}>
-                                {x.role === "owner" ? "Propriétaire" : "Équipe"} · {x.stores?.name}
+                                {x.role === "owner" ? t("Propriétaire") : t("Équipe")} · {x.stores?.name}
                               </Badge>
                             ))}
-                            {c ? <Badge tone="neutral" dot={false}>{c.kind === "platform" ? "Livreur réseau" : "Livreur boutique"}</Badge> : null}
-                            {!u.is_platform_admin && !m.length && !c ? <span className="text-xs text-ink-4">Client</span> : null}
+                            {c ? <Badge tone="neutral" dot={false}>{t("Livreur")}</Badge> : null}
+                            {!u.is_platform_admin && !m.length && !c ? <span className="text-xs text-ink-4">{t("Sans boutique")}</span> : null}
                           </div>
                         </TD>
-                        <TD className="hidden text-ink-3 md:table-cell">{formatDate(u.created_at)}</TD>
-                        <TD>{u.is_suspended ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}</TD>
+                        <TD className="hidden text-ink-3 md:table-cell">{f.date(u.created_at)}</TD>
+                        <TD>{u.is_suspended ? <Badge tone="danger">{t("Suspendu")}</Badge> : <Badge tone="success">{t("Actif")}</Badge>}</TD>
                         <TD align="right">
                           {self ? (
-                            <span className="text-xs text-ink-4">Vous</span>
+                            <span className="text-xs text-ink-4">{t("Vous")}</span>
                           ) : (
                             <div className="flex justify-end gap-1">
                               <ConfirmAction
-                                label={u.is_platform_admin ? "Retirer admin" : "Rendre admin"}
-                                title={u.is_platform_admin ? "Retirer les droits administrateur" : "Accorder les droits administrateur"}
-                                description="L'administrateur a accès à toutes les données de la plateforme."
-                                confirmLabel="Confirmer"
+                                label={u.is_platform_admin ? t("Retirer admin") : t("Rendre admin")}
+                                title={u.is_platform_admin ? t("Retirer les droits administrateur") : t("Accorder les droits administrateur")}
+                                description={t("L'administrateur a accès à toutes les données de la plateforme.")}
+                                confirmLabel={t("Confirmer")}
                                 variant="ghost"
                                 action={setPlatformAdminAction.bind(null, u.id, !u.is_platform_admin)}
                               />
                               <ConfirmAction
-                                label={u.is_suspended ? "Réactiver" : "Suspendre"}
-                                title={u.is_suspended ? "Réactiver le compte" : "Suspendre le compte"}
-                                confirmLabel={u.is_suspended ? "Réactiver" : "Suspendre"}
+                                label={u.is_suspended ? t("Réactiver") : t("Suspendre")}
+                                title={u.is_suspended ? t("Réactiver le compte") : t("Suspendre le compte")}
+                                confirmLabel={u.is_suspended ? t("Réactiver") : t("Suspendre")}
                                 variant={u.is_suspended ? "secondary" : "danger-ghost"}
                                 reason={u.is_suspended ? undefined : "required"}
                                 action={setUserSuspensionAction.bind(null, u.id, !u.is_suspended)}

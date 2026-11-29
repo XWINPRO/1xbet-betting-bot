@@ -1,9 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
-import { requireAdmin } from "@/lib/auth";
+import { getSiteUrl, requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { adminCancelJobAction } from "@/lib/actions/admin";
 import { formatPhone } from "@/lib/phone";
 import { toLatLng } from "@/lib/geo";
 import { CLAIM_CATEGORY, CLAIM_STATUS, JOB_STATUS, PACKAGE_TYPES, PAYMENT_METHOD, PAYMENT_STATUS, TRANSACTION_STATUS } from "@/lib/status";
@@ -12,140 +13,138 @@ import { Panel, PanelHeader, DescriptionList } from "@/components/ui/panel";
 import { StatusBadge, Tag } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/client-helpers";
-import { LiveCourierMap } from "@/components/delivery/live-courier-map";
+import { LiveCourierMap, type LivePosition } from "@/components/delivery/live-courier-map";
 import { RealtimeRefresher } from "@/components/realtime/realtime-refresher";
-import { JobAdminActions } from "@/components/admin/job-admin-actions";
-import { getSiteUrl } from "@/lib/auth";
-import type { AdminBoardCourier, BoardCourier, JobStatus } from "@/types/domain";
+import { ConfirmAction } from "@/components/admin/confirm-action";
+import { msg } from "@/i18n/msg";
+import { getI18n } from "@/i18n/server";
+import type { JobStatus } from "@/types/domain";
 
-export const metadata = { title: "Course" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Course") };
+}
 
 const EVENT_LABEL: Record<string, string> = {
-  created: "Course créée",
-  status_changed: "Statut",
-  courier_assigned: "Proposée à",
-  courier_unassigned: "Livreur retiré",
-  offer_declined: "Proposition refusée",
-  issue_reported: "Problème signalé",
-  recipient_confirmed: "Réception confirmée par le destinataire",
+  created: msg("Course créée"),
+  status_changed: msg("Statut"),
+  courier_assigned: msg("Proposée à"),
+  courier_unassigned: msg("Livreur retiré"),
+  offer_declined: msg("Proposition refusée"),
+  issue_reported: msg("Problème signalé"),
+  recipient_confirmed: msg("Réception confirmée par le destinataire"),
+};
+
+const ASSIGNMENT_LABEL: Record<string, string> = {
+  offered: msg("Proposée"),
+  accepted: msg("Acceptée"),
+  declined: msg("Refusée"),
+  revoked: msg("Retirée"),
 };
 
 export default async function AdminJobPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
+  const { t, f } = await getI18n();
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
   const { data: job } = await supabase
     .from("delivery_jobs")
-    .select("*, stores(name, slug, phone), couriers(id, full_name, phone, kind, last_lat, last_lng, last_accuracy, last_location_at), orders!delivery_jobs_order_id_fkey(reference)")
+    .select("*, stores(name, slug, phone), couriers(id, full_name, phone), orders!delivery_jobs_order_id_fkey(reference)")
     .eq("id", id)
     .maybeSingle();
   if (!job) notFound();
-  const [{ data: events }, { data: assignments }, { data: txs }, { data: claims }, { data: board }, { data: stale }] = await Promise.all([
-    supabase.from("delivery_events").select("*").eq("job_id", id).order("created_at"),
+  const [{ data: events }, { data: assignments }, { data: txs }, { data: claims }, { data: positionRes }, { data: stale }] = await Promise.all([
+    supabase.from("delivery_events").select("id, type, status, message, created_at").eq("job_id", id).order("created_at"),
     supabase.from("delivery_assignments").select("*, couriers(full_name)").eq("job_id", id).order("offered_at"),
     supabase.from("transactions").select("*").eq("job_id", id).order("created_at"),
     supabase.from("claims").select("id, reference, category, status, description, created_at").eq("job_id", id).order("created_at"),
-    supabase.rpc("admin_courier_board", { p_kind: "platform" }),
+    supabase.rpc("job_courier_position", { p_job_id: id }),
     supabase.from("platform_settings").select("value").eq("key", "location.stale_after_s").maybeSingle(),
   ]);
   const site = await getSiteUrl();
   const trackingUrl = `${site}/track/${job.tracking_token}`;
   const staleAfter = Number(stale?.value ?? 120);
-  const couriers = ((board ?? []) as AdminBoardCourier[])
-    .filter((c) => c.account_status === "active")
-    .map((c) => ({
-      courier_id: c.courier_id,
-      full_name: c.full_name,
-      phone: c.phone,
-      kind: c.kind,
-      vehicle_type: c.vehicle_type,
-      vehicle_plate: null,
-      zone: c.zone,
-      zone_lat: null,
-      zone_lng: null,
-      zone_radius_km: null,
-      account_status: c.account_status,
-      membership_status: "active",
-      availability: c.availability,
-      effective_status: c.effective_status,
-      active_jobs: c.active_jobs,
-      active_jobs_here: 0,
-      last_seen_at: c.last_seen_at,
-      last_lat: c.last_lat,
-      last_lng: c.last_lng,
-      last_accuracy: null,
-      last_location_at: c.last_location_at,
-      linked: true,
-      delivered_30d: c.delivered_total,
-      created_at: c.created_at,
-    })) as unknown as BoardCourier[];
+  const position = ((positionRes as { position: LivePosition } | null)?.position ?? null) as LivePosition;
   const pickup = toLatLng(job.pickup_lat, job.pickup_lng);
   const c = job.couriers;
+  const closed = ["delivered", "failed", "cancelled"].includes(job.status);
 
   return (
     <PageContainer>
       <RealtimeRefresher channel={`admin-job-${id}`} tables={["delivery_jobs"]} filter={`id=eq.${id}`} />
       <PageHeader
-        back={{ href: "/admin/deliveries", label: "Courses" }}
+        back={{ href: "/admin/deliveries", label: t("Livraisons") }}
         title={<span className="font-mono">{job.reference}</span>}
         meta={
           <>
             <StatusBadge map={JOB_STATUS} value={job.status as JobStatus} />
-            <Tag>{job.source === "on_demand" ? "Ponctuelle" : `Boutique · ${job.stores?.name ?? ""}`}</Tag>
+            {job.stores?.name ? <Tag>{job.stores.name}</Tag> : null}
           </>
         }
-        description={`Créée le ${formatDateTime(job.created_at)}${job.orders?.reference ? ` · commande ${job.orders.reference}` : ""}`}
+        description={`${t("Créée le {date}", { date: f.dateTime(job.created_at) })}${job.orders?.reference ? ` · ${t("commande {ref}", { ref: job.orders.reference })}` : ""}`}
         actions={
-          <JobAdminActions
-            jobId={job.id}
-            status={job.status}
-            courierId={job.courier_id}
-            couriers={couriers}
-            pickup={pickup}
-            staleAfterSeconds={staleAfter}
-            source={job.source}
-            price={Number(job.price)}
-            paymentStatus={job.payment_status}
-          />
+          !closed ? (
+            <ConfirmAction
+              label={t("Annuler la course")}
+              variant="danger-ghost"
+              title={t("Annuler la course")}
+              description={t("La boutique et le livreur le voient immédiatement. La commande reste ouverte.")}
+              confirmLabel={t("Annuler la course")}
+              reason="required"
+              action={adminCancelJobAction.bind(null, job.id)}
+            />
+          ) : null
         }
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Panel>
-            <PanelHeader title="Parties concernées" />
+            <PanelHeader title={t("Parties concernées")} />
             <div className="px-5 py-2">
               <DescriptionList
                 items={[
-                  job.source === "on_demand"
-                    ? { label: "Demandeur", value: `${job.requester_name ?? "—"} · ${formatPhone(job.requester_phone)}` }
-                    : { label: "Boutique", value: `${job.stores?.name ?? "—"}${job.stores?.phone ? ` · ${formatPhone(job.stores.phone)}` : ""}` },
-                  { label: "Collecte", value: `${job.pickup_name ?? ""} — ${job.pickup_address}${job.pickup_phone ? ` · ${formatPhone(job.pickup_phone)}` : ""}` },
-                  { label: "Destinataire", value: `${job.dropoff_name} · ${formatPhone(job.dropoff_phone)}` },
-                  { label: "Destination", value: job.dropoff_address },
-                  { label: "Livreur", value: c ? `${c.full_name} · ${formatPhone(c.phone)} (${c.kind === "platform" ? "réseau" : "boutique"})` : <span className="text-warning-ink">Non attribué</span> },
-                  { label: "Colis", value: [job.package_type ? PACKAGE_TYPES[job.package_type] : null, job.package_description].filter(Boolean).join(" — ") || "—" },
-                  ...(job.instructions ? [{ label: "Instructions", value: job.instructions }] : []),
-                  { label: "Distance", value: job.distance_km ? `${String(job.distance_km).replace(".", ",")} km (à vol d'oiseau)` : "—" },
-                  { label: "Prix", value: formatMoney(job.price, job.currency) },
-                  { label: "À encaisser", value: Number(job.collect_amount) > 0 ? `${formatMoney(job.collect_amount, job.currency)}${job.cash_collected ? " · déclaré encaissé" : ""}` : "—" },
-                  { label: "Paiement", value: <span className="flex items-center gap-2">{PAYMENT_METHOD[job.payment_method]} <StatusBadge map={PAYMENT_STATUS} value={job.payment_status} /></span> },
-                  ...(job.failure_reason ? [{ label: "Motif d'échec", value: job.failure_reason }] : []),
-                  ...(job.cancel_reason ? [{ label: "Motif d'annulation", value: job.cancel_reason }] : []),
+                  { label: t("Boutique"), value: `${job.stores?.name ?? "—"}${job.stores?.phone ? ` · ${formatPhone(job.stores.phone)}` : ""}` },
+                  { label: t("Collecte"), value: `${job.pickup_name ?? ""} — ${job.pickup_address}${job.pickup_phone ? ` · ${formatPhone(job.pickup_phone)}` : ""}` },
+                  { label: t("Destinataire"), value: `${job.dropoff_name} · ${formatPhone(job.dropoff_phone)}` },
+                  { label: t("Destination"), value: job.dropoff_address },
+                  { label: t("Livreur"), value: c ? `${c.full_name} · ${formatPhone(c.phone)}` : <span className="text-warning-ink">{t("Non attribué")}</span> },
+                  {
+                    label: t("Colis"),
+                    value: [job.package_type && PACKAGE_TYPES[job.package_type] ? t(PACKAGE_TYPES[job.package_type]) : null, job.package_description].filter(Boolean).join(" — ") || "—",
+                  },
+                  ...(job.instructions ? [{ label: t("Instructions"), value: job.instructions }] : []),
+                  { label: t("Distance"), value: job.distance_km ? t("{distance} (à vol d'oiseau)", { distance: f.distance(job.distance_km) }) : "—" },
+                  { label: t("Frais de livraison"), value: f.money(job.price, job.currency) },
+                  {
+                    label: t("À encaisser"),
+                    value: Number(job.collect_amount) > 0 ? `${f.money(job.collect_amount, job.currency)}${job.cash_collected ? ` · ${t("déclaré encaissé")}` : ""}` : "—",
+                  },
+                  {
+                    label: t("Paiement"),
+                    value: (
+                      <span className="flex items-center gap-2">
+                        {t(PAYMENT_METHOD[job.payment_method])} <StatusBadge map={PAYMENT_STATUS} value={job.payment_status} />
+                      </span>
+                    ),
+                  },
+                  ...(job.failure_reason ? [{ label: t("Motif d'échec"), value: job.failure_reason }] : []),
+                  ...(job.cancel_reason ? [{ label: t("Motif d'annulation"), value: t(job.cancel_reason) }] : []),
                 ]}
               />
             </div>
           </Panel>
           <Panel>
-            <PanelHeader title="Chronologie" />
+            <PanelHeader title={t("Chronologie")} />
             <ol className="px-5 py-3">
               {(events ?? []).map((e) => (
                 <li key={e.id} className="flex gap-3 py-1.5 text-[13px]">
-                  <span className="w-32 shrink-0 text-xs text-ink-3 tabular">{formatDateTime(e.created_at)}</span>
+                  <span className="w-32 shrink-0 text-xs text-ink-3 tabular">{f.dateTime(e.created_at)}</span>
                   <span>
-                    {EVENT_LABEL[e.type] ?? e.type}
-                    {e.type === "status_changed" && e.status ? ` : ${JOB_STATUS[e.status as JobStatus].label}` : ""}
-                    {e.message ? <span className="text-ink-3"> — {e.type === "issue_reported" ? CLAIM_CATEGORY[e.message] ?? e.message : e.message}</span> : null}
-                    {e.lat != null ? <span className="text-xs text-ink-4"> (position enregistrée)</span> : null}
+                    {EVENT_LABEL[e.type] ? t(EVENT_LABEL[e.type]) : e.type}
+                    {e.type === "status_changed" && e.status ? ` : ${t(JOB_STATUS[e.status as JobStatus].label)}` : ""}
+                    {e.message ? (
+                      <span className="text-ink-3"> — {e.type === "issue_reported" && CLAIM_CATEGORY[e.message] ? t(CLAIM_CATEGORY[e.message]) : e.message}</span>
+                    ) : null}
                   </span>
                 </li>
               ))}
@@ -153,13 +152,13 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
           </Panel>
           {assignments?.length ? (
             <Panel>
-              <PanelHeader title="Propositions aux livreurs" />
+              <PanelHeader title={t("Propositions aux livreurs")} />
               <ul className="divide-y divide-line">
                 {assignments.map((a) => (
                   <li key={a.id} className="flex items-center justify-between px-5 py-2.5 text-[13px]">
                     <span>{a.couriers?.full_name}</span>
                     <span className="text-xs text-ink-3">
-                      {{ offered: "Proposée", accepted: "Acceptée", declined: "Refusée", revoked: "Retirée" }[a.status]} · {formatDateTime(a.responded_at ?? a.offered_at)}
+                      {t(ASSIGNMENT_LABEL[a.status] ?? a.status)} · {f.dateTime(a.responded_at ?? a.offered_at)}
                       {a.note ? ` · ${a.note}` : ""}
                     </span>
                   </li>
@@ -170,12 +169,13 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
         </div>
         <div className="flex flex-col gap-6">
           <Panel className="overflow-hidden">
-            <PanelHeader title="Suivi" />
+            <PanelHeader title={t("Suivi")} />
             <div className="p-4">
               <LiveCourierMap
+                jobId={job.id}
                 courierId={job.courier_id}
                 courierName={c?.full_name}
-                initialPosition={c?.last_lat != null && c?.last_lng != null && c.last_location_at ? { lat: c.last_lat, lng: c.last_lng, accuracy: c.last_accuracy, at: c.last_location_at } : null}
+                initialPosition={position}
                 pickup={pickup}
                 dropoff={toLatLng(job.dropoff_lat, job.dropoff_lng)}
                 live={["accepted", "picked_up", "in_transit"].includes(job.status) && job.tracking_active}
@@ -183,34 +183,34 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
                 height={240}
               />
               <div className="mt-3 flex flex-wrap gap-2">
-                <CopyButton value={trackingUrl} label="Copier le lien de suivi" />
+                <CopyButton value={trackingUrl} label={t("Copier le lien de suivi")} />
                 <Button asChild size="sm" variant="ghost">
                   <Link href={`/track/${job.tracking_token}`} target="_blank">
-                    Ouvrir <ExternalLink />
+                    {t("Ouvrir")} <ExternalLink />
                   </Link>
                 </Button>
               </div>
             </div>
           </Panel>
           <Panel>
-            <PanelHeader title="Transactions" />
+            <PanelHeader title={t("Transactions")} />
             {txs?.length ? (
               <ul className="divide-y divide-line">
-                {txs.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between px-5 py-2.5 text-[13px]">
+                {txs.map((tx) => (
+                  <li key={tx.id} className="flex items-center justify-between px-5 py-2.5 text-[13px]">
                     <span>
-                      {formatMoney(t.amount, t.currency)} · {PAYMENT_METHOD[t.method]}
+                      {f.money(tx.amount, tx.currency)} · {t(PAYMENT_METHOD[tx.method])}
                     </span>
-                    <StatusBadge map={TRANSACTION_STATUS} value={t.status} />
+                    <StatusBadge map={TRANSACTION_STATUS} value={tx.status} />
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-5 py-4 text-[13px] text-ink-3">Aucune transaction.</p>
+              <p className="px-5 py-4 text-[13px] text-ink-3">{t("Aucune transaction.")}</p>
             )}
           </Panel>
           <Panel>
-            <PanelHeader title="Réclamations" />
+            <PanelHeader title={t("Réclamations")} />
             {claims?.length ? (
               <ul className="divide-y divide-line">
                 {claims.map((cl) => (
@@ -221,13 +221,13 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
                       </Link>
                       <StatusBadge map={CLAIM_STATUS} value={cl.status} />
                     </div>
-                    <p className="text-ink-2">{CLAIM_CATEGORY[cl.category]}</p>
+                    <p className="text-ink-2">{CLAIM_CATEGORY[cl.category] ? t(CLAIM_CATEGORY[cl.category]) : cl.category}</p>
                     <p className="text-xs text-ink-3">{cl.description}</p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-5 py-4 text-[13px] text-ink-3">Aucune réclamation.</p>
+              <p className="px-5 py-4 text-[13px] text-ink-3">{t("Aucune réclamation.")}</p>
             )}
           </Panel>
         </div>

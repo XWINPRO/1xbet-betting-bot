@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ export function ConfirmAction({
   reason?: "optional" | "required";
   action: (reason: string) => Promise<ActionResult<unknown>>;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [text, setText] = React.useState("");
@@ -45,7 +47,7 @@ export function ConfirmAction({
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)}>
-              Annuler
+              {t("Annuler")}
             </Button>
             <Button
               variant={variant === "danger" || variant === "danger-ghost" ? "danger" : "primary"}
@@ -55,8 +57,8 @@ export function ConfirmAction({
                 setPending(true);
                 const res = await action(text);
                 setPending(false);
-                if (!res.ok) return toast.error(res.error);
-                toast.success(res.message ?? "Fait.");
+                if (!res.ok) return toast.error(t(res.error));
+                toast.success(t(res.message ?? "Fait."));
                 setOpen(false);
                 setText("");
                 router.refresh();
@@ -68,11 +70,11 @@ export function ConfirmAction({
         }
       >
         {reason ? (
-          <Field label={reason === "required" ? "Motif" : "Note"} htmlFor="confirm-reason" optional={reason === "optional"}>
+          <Field label={reason === "required" ? t("Motif") : t("Note")} htmlFor="confirm-reason" optional={reason === "optional"}>
             <Textarea id="confirm-reason" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
         ) : (
-          <p className="text-[13px] text-ink-3">Confirmez pour continuer.</p>
+          <p className="text-[13px] text-ink-3">{t("Confirmez pour continuer.")}</p>
         )}
       </DialogContent>
     </Dialog>

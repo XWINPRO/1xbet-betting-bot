@@ -1,9 +1,11 @@
+import { getI18n } from "@/i18n/server";
+import { PLAN_META } from "@/lib/status";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { setStoreStatusAction } from "@/lib/actions/admin";
-import { formatDate } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { pageNumber, sanitizeSearch } from "@/lib/search";
 import { param } from "@/lib/utils";
@@ -15,11 +17,15 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 import { ConfirmAction } from "@/components/admin/confirm-action";
 
-export const metadata = { title: "Boutiques" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Boutiques") };
+}
 const PAGE = 30;
 
 export default async function AdminStoresPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
+  const { t, tn, f } = await getI18n();
   const sp = await searchParams;
   const q = sanitizeSearch(param(sp.q));
   const page = pageNumber(param(sp.page));
@@ -34,27 +40,34 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
   const ids = (stores ?? []).map((s) => s.id);
   const { data: orders } = ids.length ? await supabase.from("orders").select("store_id").in("store_id", ids) : { data: [] };
   const orderCount = (id: string) => (orders ?? []).filter((o) => o.store_id === id).length;
+  // Plan en vigueur de chaque boutique (abonnement actif le plus élevé, sinon gratuit).
+  const { data: subs } = ids.length
+    ? await supabase.from("store_subscriptions").select("store_id, plan_code, ends_at, plans(sort_order)").in("store_id", ids).eq("status", "active").gt("ends_at", new Date().toISOString())
+    : { data: [] };
+  const planOf = (id: string) =>
+    (subs ?? []).filter((x) => x.store_id === id).sort((a, b) => (b.plans?.sort_order ?? 0) - (a.plans?.sort_order ?? 0))[0] ?? null;
 
   return (
     <PageContainer>
-      <PageHeader title="Boutiques" description="Une boutique suspendue disparaît de la page publique et ne peut plus créer de commandes." />
+      <PageHeader title={t("Boutiques")} description={t("Une boutique suspendue disparaît de la page publique et ne peut plus créer de commandes.")} />
       <Panel>
         <div className="flex justify-end border-b border-line px-5 py-2.5">
-          <SearchInput placeholder="Nom, adresse, ville" />
+          <SearchInput placeholder={t("Nom, adresse, ville")} />
         </div>
         {!stores?.length ? (
-          <EmptyState title="Aucune boutique" />
+          <EmptyState title={t("Aucune boutique")} />
         ) : (
           <>
             <TableWrap>
               <Table>
                 <THead>
                   <tr>
-                    <TH>Boutique</TH>
-                    <TH className="hidden md:table-cell">Propriétaire</TH>
-                    <TH align="right">Commandes</TH>
-                    <TH>Statut</TH>
-                    <TH align="right">Actions</TH>
+                    <TH>{t("Boutique")}</TH>
+                    <TH className="hidden md:table-cell">{t("Propriétaire")}</TH>
+                    <TH>{t("Plan")}</TH>
+                    <TH align="right">{t("Commandes")}</TH>
+                    <TH>{t("Statut")}</TH>
+                    <TH align="right">{t("Actions")}</TH>
                   </tr>
                 </THead>
                 <tbody>
@@ -72,11 +85,24 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
                         <p>{s.organizations?.profiles?.full_name ?? "—"}</p>
                         <p className="text-xs text-ink-3">{s.organizations?.profiles?.email}</p>
                       </TD>
+                      <TD>
+                        {(() => {
+                          const p = planOf(s.id);
+                          return p ? (
+                            <>
+                              {t(PLAN_META[p.plan_code]?.name ?? p.plan_code)}
+                              <div className="text-xs text-ink-3">{t("jusqu'au {date}", { date: f.date(p.ends_at) })}</div>
+                            </>
+                          ) : (
+                            <span className="text-ink-3">{t("Gratuit")}</span>
+                          );
+                        })()}
+                      </TD>
                       <TD align="right">{orderCount(s.id)}</TD>
                       <TD>
                         <div className="flex flex-col items-start gap-1">
-                          {s.status === "suspended" ? <Badge tone="danger">Suspendue</Badge> : s.is_published ? <Badge tone="success">Publiée</Badge> : <Badge tone="neutral">Non publiée</Badge>}
-                          <span className="text-xs text-ink-3">depuis le {formatDate(s.created_at)}</span>
+                          {s.status === "suspended" ? <Badge tone="danger">{t("Suspendue")}</Badge> : s.is_published ? <Badge tone="success">{t("Publiée")}</Badge> : <Badge tone="neutral">{t("Non publiée")}</Badge>}
+                          <span className="text-xs text-ink-3">{t("depuis le {date}", { date: f.date(s.created_at) })}</span>
                           {s.status_reason ? <span className="text-xs text-danger-ink">{s.status_reason}</span> : null}
                         </div>
                       </TD>
@@ -84,13 +110,13 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
                         <div className="flex justify-end gap-1">
                           {s.is_published && s.status === "active" ? (
                             <Link href={`/shop/${s.slug}`} target="_blank" className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-[13px] text-ink-2 hover:bg-muted">
-                              Voir <ExternalLink className="size-3.5" />
+                              {t("Voir")} <ExternalLink className="size-3.5" />
                             </Link>
                           ) : null}
                           <ConfirmAction
-                            label={s.status === "suspended" ? "Réactiver" : "Suspendre"}
-                            title={s.status === "suspended" ? "Réactiver la boutique" : "Suspendre la boutique"}
-                            confirmLabel={s.status === "suspended" ? "Réactiver" : "Suspendre"}
+                            label={s.status === "suspended" ? t("Réactiver") : t("Suspendre")}
+                            title={s.status === "suspended" ? t("Réactiver la boutique") : t("Suspendre la boutique")}
+                            confirmLabel={s.status === "suspended" ? t("Réactiver") : t("Suspendre")}
                             variant={s.status === "suspended" ? "secondary" : "danger-ghost"}
                             reason={s.status === "suspended" ? undefined : "required"}
                             action={setStoreStatusAction.bind(null, s.id, s.status === "suspended" ? "active" : "suspended")}

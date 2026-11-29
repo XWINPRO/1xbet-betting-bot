@@ -133,7 +133,7 @@ export function LocationPicker({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-xs text-ink-3">
         <span className="inline-flex items-center gap-1.5">
           <MapPin className="size-3.5" />
-          {value ? formatCoords(value) : "Touchez la carte pour placer le point"}
+          {value ? formatCoords(value) : t("Touchez la carte pour placer le point")}
         </span>
         <div className="flex items-center gap-1">
           {value ? (

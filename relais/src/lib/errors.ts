@@ -89,6 +89,9 @@ export function toUserMessage(error: ErrorLike | unknown, fallback = msg("Une er
   if (message && MESSAGES[message]) return MESSAGES[message];
   if (message.startsWith("Password should")) return msg("Le mot de passe doit contenir au moins 8 caractères.");
   if (/rate limit/i.test(message)) return msg("Trop de tentatives. Réessayez dans quelques minutes.");
+  if (/^Email address .* is invalid$/i.test(message) || e.code === "email_address_invalid") return msg("Cette adresse e-mail n'est pas acceptée. Vérifiez-la ou utilisez une autre adresse.");
+  if (e.code === "email_address_not_authorized") return msg("L'envoi d'e-mails n'est pas encore configuré sur la plateforme. Contactez l'administrateur.");
+  if (e.code === "over_email_send_rate_limit") return msg("Trop d'e-mails envoyés. Réessayez dans quelques minutes.");
   if (e.code === "42501" || /permission denied/i.test(message)) return MESSAGES.forbidden;
   if (e.code === "23505") return msg("Cette valeur existe déjà.");
   if (e.code === "23514" || e.code === "22P02" || e.code === "23502") return msg("Certaines valeurs ne sont pas valides.");

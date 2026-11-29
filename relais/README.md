@@ -1,16 +1,22 @@
 # Relais — commerce et livraison en temps réel
 
-Plateforme SaaS pour les boutiques et la livraison au Cameroun et en Afrique francophone :
-boutique en ligne, commandes WhatsApp, livreurs privés, réseau de livreurs indépendants,
-livraisons ponctuelles et suivi GPS réel partageable.
+Plateforme SaaS pour les commerçants au Cameroun et en Afrique francophone : boutique en ligne,
+commandes WhatsApp, gestion de **leurs propres livreurs** et suivi des livraisons, en français et
+en anglais.
 
-- **Boutiques** : catalogue, page publique, commandes (boutique, WhatsApp, téléphone), clients,
-  livreurs privés, attribution avec suggestion, suivi en direct, statistiques, équipe.
-- **Livraison ponctuelle** : `/delivery`, sans compte, prix affiché avant confirmation, lien de suivi.
-- **Livreurs** : application mobile dans le navigateur (`/courier`), disponibilité, missions,
-  navigation Google Maps/Waze, GPS, preuve photo, encaissement, historique.
-- **Administration** : `/admin` — vue globale, comptes, validation des livreurs, attribution
-  manuelle, paiements, tarification, réclamations, paramètres, journal d'activité.
+- **Commerçants** : seuls à créer un compte (`/signup`) et une boutique. Catalogue, page publique,
+  commandes (boutique, WhatsApp, téléphone), clients, équipe, statistiques, et **parrainage de
+  leurs livreurs** par lien d'invitation.
+- **Livreurs** : pas d'inscription libre. Un livreur n'accède à l'application (`/courier`) qu'après
+  l'invitation d'une boutique : disponibilité, missions, navigation Google Maps/Waze, GPS, preuve
+  photo, encaissement, historique.
+- **Abonnements** : un plan par boutique (gratuit, 2 500, 7 500 ou 25 000 FCFA/mois) qui fixe le
+  nombre de livreurs, d'employés et le niveau de suivi. Paiement mobile money vérifié par l'admin.
+- **Administration** : `/admin` — vue globale (abonnés, revenu mensuel), abonnements, plans,
+  comptes, boutiques, livreurs, paiements, réclamations, paramètres, journal d'activité.
+
+La plateforme **ne fournit pas de livreurs** : il n'y a ni livraison ponctuelle sans compte, ni
+réseau de livreurs indépendants, ni attribution par la plateforme.
 
 ---
 
@@ -22,12 +28,14 @@ livraisons ponctuelles et suivi GPS réel partageable.
 4. [Déploiement (Vercel)](#déploiement-vercel)
 5. [Architecture du code](#architecture-du-code)
 6. [Base de données](#base-de-données)
-7. [Rôles et sécurité](#rôles-et-sécurité)
-8. [Suivi GPS et temps réel](#suivi-gps-et-temps-réel)
-9. [WhatsApp](#whatsapp)
-10. [Paiements](#paiements)
-11. [Cartographie](#cartographie)
-12. [Limites connues et suites](#limites-connues-et-suites)
+7. [Plans et abonnements](#plans-et-abonnements)
+8. [Langues (FR / EN)](#langues-fr--en)
+9. [Rôles et sécurité](#rôles-et-sécurité)
+10. [Suivi GPS et temps réel](#suivi-gps-et-temps-réel)
+11. [WhatsApp](#whatsapp)
+12. [Paiements](#paiements)
+13. [Cartographie](#cartographie)
+14. [Limites connues et suites](#limites-connues-et-suites)
 
 ---
 
@@ -71,6 +79,7 @@ Vérifications :
 
 ```bash
 npx tsc --noEmit     # typage
+npm run i18n:check   # textes sans traduction anglaise
 npm run build        # build de production
 ```
 
@@ -82,9 +91,10 @@ dans le tableau de bord Supabase :
 1. **Authentication → URL Configuration**
    - *Site URL* : l'URL de production (ex. `https://votre-domaine.com`).
    - *Redirect URLs* : ajoutez `https://votre-domaine.com/auth/callback` et `http://localhost:3000/auth/callback`.
-2. **Authentication → Emails** : le service d'e-mail intégré de Supabase est limité (quelques
-   messages par heure, destinataires restreints). Pour la production, configurez un SMTP
-   (Brevo, Resend, Mailgun…). Les identifiants SMTP sont à saisir par vous dans Supabase.
+2. **Authentication → Emails** : la confirmation d'e-mail est **activée**. Le service d'e-mail
+   intégré de Supabase est très limité (quelques messages par heure, adresses refusées hors de
+   l'équipe du projet) : sans SMTP, les inscriptions échouent ou n'arrivent pas. Configurez un
+   SMTP (Brevo, Resend, Mailgun…) ; les identifiants sont à saisir par vous dans Supabase.
    Si la confirmation d'e-mail est désactivée, l'inscription ouvre directement la session.
 3. **Premier administrateur** : créez votre compte via `/signup`, puis exécutez dans le SQL Editor :
 
@@ -93,8 +103,10 @@ dans le tableau de bord Supabase :
    ```
 
    Les administrateurs suivants se nomment depuis `/admin/users`.
-4. **Tarification** : une grille de départ (500 FCFA + 150 FCFA/km, minimum 1 000 FCFA) est
-   active pour que `/delivery` fonctionne. **Ajustez-la** dans `/admin/pricing`.
+4. **Paiement des abonnements** : dans `/admin/settings`, renseignez le nom du bénéficiaire et vos
+   numéros Orange Money et/ou MTN MoMo. Tant qu'aucun numéro n'est saisi, les commerçants voient
+   « Paiement des abonnements bientôt disponible » et ne peuvent pas souscrire.
+5. **Plans** : prix, limites et niveau de suivi se modifient dans `/admin/plans`.
 
 ## Déploiement (Vercel)
 
@@ -112,15 +124,16 @@ relais/
     │   ├── (auth)/           Connexion, inscription, mot de passe
     │   ├── auth/             Retours des liens e-mail (PKCE, token_hash)
     │   ├── onboarding/       Création de boutique
-    │   ├── dashboard/        Espace boutique (commandes, produits, clients, livraisons…)
-    │   ├── courier/          Application livreur (mobile) + candidature réseau
-    │   ├── admin/            Administration de la plateforme
+    │   ├── dashboard/        Espace boutique (commandes, produits, clients, livraisons,
+    │   │                     livreurs, équipe, abonnement `billing/`…)
+    │   ├── courier/          Application livreur (mobile), accueil des non-invités `welcome/`
+    │   ├── admin/            Administration (abonnements, plans, boutiques, livreurs…)
     │   ├── shop/[slug]/      Boutique publique (catalogue, panier, commande)
-    │   ├── delivery/         Livraison ponctuelle
     │   ├── track/[token]/    Suivi public
     │   ├── invite/[token]/   Invitations (employés, livreurs)
     │   └── api/              Proxys géocodage et itinéraire (limités en débit)
-    ├── components/           ui/ (système de design), map/, courier/, delivery/, …
+    ├── components/           ui/ (système de design), map/, courier/, delivery/, billing/, …
+    ├── i18n/                 Traductions : config, server.ts, client.tsx, en/ (dictionnaires)
     ├── lib/
     │   ├── actions/          Server Actions par domaine (validation Zod puis RPC)
     │   ├── supabase/         Clients navigateur / serveur / proxy de session
@@ -150,12 +163,13 @@ Migrations dans `supabase/migrations/` (appliquées dans cet ordre) :
 | `…400_rpc_delivery.sql` | Courses, attribution, livreurs, GPS, suivi public, livraisons ponctuelles |
 | `…500_admin_stats_platform.sql` | Administration, paiements, statistiques, stockage, Realtime, tâches pg_cron, droits d'exécution |
 | `…600_fix_store_visibility.sql` | Correctif : lecture publique des boutiques |
-| `…700_default_pricing.sql` | Grille tarifaire de départ |
+| `…700_default_pricing.sql` | Grille tarifaire de départ (supprimée par la migration suivante) |
+| `20261125…100_plans_subscriptions.sql` | Plans et abonnements, limites par plan, confidentialité des positions selon le plan, retrait des livreurs réseau et des livraisons ponctuelles |
 
 Tables principales : `profiles`, `organizations`, `stores`, `store_members`, `products`,
 `product_categories`, `customers`, `orders`, `order_items`, `order_events`, `couriers`,
 `courier_store_memberships`, `courier_locations`, `delivery_jobs`, `delivery_assignments`,
-`delivery_events`, `pricing_rules`, `transactions`, `claims`, `invitations`,
+`delivery_events`, `plans`, `store_subscriptions`, `transactions`, `claims`, `invitations`,
 `platform_settings`, `activity_logs`.
 
 Régénérer les types après une modification du schéma :
@@ -164,16 +178,54 @@ Régénérer les types après une modification du schéma :
 npx supabase gen types typescript --project-id hyclnyozjhjiggufztmo > src/types/database.ts
 ```
 
+## Plans et abonnements
+
+| Plan | Prix / mois | Livreurs | Employés | Suivi des livraisons |
+| --- | --- | --- | --- | --- |
+| Gratuit | 0 | 0 | 0 | Aucun (boutique, commandes, catalogue, clients) |
+| Essentiel | 2 500 FCFA | 2 | 1 | Par étapes : acceptée, récupérée, en route, livrée — sans position |
+| Pro | 7 500 FCFA | 7 | 3 | Position exacte du livreur en direct (tableau de bord et lien client) |
+| Entreprise | 25 000 FCFA | 10 | 10 | Position en direct + plus de livreurs et d'employés |
+
+Ces valeurs sont modifiables dans `/admin/plans` (les limites d'employés sont un choix de départ).
+
+Parcours :
+
+1. Le commerçant choisit un plan dans **Abonnement** (`/dashboard/billing`), la durée (1, 3, 6 ou
+   12 mois) et paie par Orange Money ou MTN MoMo au numéro affiché, puis déclare le numéro payeur et
+   la référence de la transaction.
+2. L'administrateur vérifie la réception sur son téléphone et **active** ou **refuse** la demande
+   dans `/admin/subscriptions`. Il peut aussi offrir un plan ou y mettre fin.
+3. Un renouvellement prolonge la période en cours. À l'échéance, la boutique repasse au plan
+   gratuit : rien n'est supprimé, mais l'ajout de livreurs et l'attribution de courses sont bloqués
+   au-delà des limites.
+
+Les limites sont appliquées **en base** (fonctions `store_plan`, `assign_courier`,
+`store_add_courier`, `create_staff_invitation`, `create_delivery_job`) et non seulement dans
+l'interface. La position des livreurs n'est lisible qu'à travers `store_courier_board`,
+`job_courier_position` et `get_tracking`, qui la masquent hors plans Pro et Entreprise ; les
+colonnes de position de `couriers` et `delivery_events` ne sont plus lisibles directement.
+
+## Langues (FR / EN)
+
+- Bouton FR / EN sur la page d'accueil, les pages publiques et dans les menus de chaque espace.
+  Le choix est mémorisé dans le cookie `relais_locale` (1 an) et s'applique à tout le site ; sans
+  choix, la langue du navigateur est utilisée, le français par défaut.
+- Le texte français sert de clé : `t("Commandes")` ; les traductions anglaises sont dans
+  `src/i18n/en/*.ts`. Dans les composants serveur : `const { t, tn, f } = await getI18n()` ;
+  dans les composants client : `useI18n()`. `f` formate montants, dates et distances selon la langue.
+- Les textes définis hors composants sont marqués `msg("…")` puis traduits à l'affichage.
+- `npm run i18n:check` liste les textes sans traduction anglaise.
+
 ## Rôles et sécurité
 
 | Rôle | Accès |
 | --- | --- |
-| Administrateur plateforme | `/admin`, lecture de toutes les données, modération, tarification, paramètres |
+| Administrateur plateforme | `/admin`, lecture de toutes les données, modération, abonnements, plans, paramètres |
 | Propriétaire de boutique | Toute sa boutique, ses livreurs, son équipe, sa page publique |
 | Employé | Commandes en lecture + permissions cochées par le propriétaire (créer/modifier des commandes, catalogue, clients, attribution, chiffre d'affaires). Jamais les paramètres, la boutique en ligne ni la gestion des livreurs. |
-| Livreur privé | Uniquement les courses qui lui sont attribuées et les informations nécessaires |
-| Livreur réseau | Ses courses + courses ponctuelles en attente (sans téléphones avant acceptation) |
-| Client / visiteur | Boutique publique, livraison ponctuelle, suivi par jeton |
+| Livreur (invité par une boutique) | Uniquement les courses qui lui sont attribuées et les informations nécessaires |
+| Client / visiteur | Boutique publique, suivi par jeton |
 
 Mesures en place :
 
@@ -182,10 +234,12 @@ Mesures en place :
 - **Fonctions RPC** `SECURITY DEFINER` avec `search_path` vide, contrôle des droits à l'entrée,
   `EXECUTE` révoqué par défaut puis accordé fonction par fonction.
 - **Prix, frais, stock et totaux recalculés côté serveur** (une commande publique ne peut pas
-  fixer son prix) ; limitation anti-abus sur les commandes et demandes anonymes.
+  fixer son prix) ; limitation anti-abus sur les commandes anonymes.
+- **Limites des plans** (livreurs, employés, niveau de suivi) vérifiées dans les fonctions SQL.
 - **Jetons de suivi** de 192 bits ; **jetons d'invitation** stockés hachés (SHA-256), valables 7 jours.
 - **Page de suivi** : données minimales (prénom du livreur, aucun numéro du destinataire), position
-  visible uniquement pendant la course, numéro du livreur masqué après la livraison.
+  visible uniquement pendant la course et seulement avec un plan Pro ou Entreprise (étapes seules
+  avec le plan Essentiel), numéro du livreur masqué après la livraison.
 - **Stockage** : photos produits publiques par boutique ; preuves de livraison et pièces d'identité
   privées, accessibles par URL signée de courte durée.
 - En-têtes de sécurité (`X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`) ;
@@ -248,12 +302,14 @@ API seront à fournir par vous).
   respectez sa politique : identification via `GEOCODING_CONTACT`, pas d'autocomplétion).
 - Itinéraire et heure d'arrivée : affichés **uniquement** si `ROUTING_URL` (OSRM ou compatible)
   est défini. Sans service de routage, la carte montre les points sans tracer de trajet inventé.
-- Les distances de tarification et de suggestion sont **à vol d'oiseau**, et indiquées comme telles.
+- Les distances de suggestion sont **à vol d'oiseau**, et indiquées comme telles.
 
 ## Limites connues et suites
 
 - Notifications push (Web Push) non implémentées : le livreur est prévenu par l'application ouverte
   (temps réel + vibration) et par le lien WhatsApp envoyé par la boutique.
-- Dispatch automatique des livreurs du réseau : non implémenté ; les courses ponctuelles sont
-  visibles par les livreurs disponibles à proximité (premier qui accepte) et attribuables par l'admin.
-- Les comptes et données de test utilisés pendant le développement ont été supprimés ; la base est vide.
+- Paiement des abonnements : vérification manuelle par l'administrateur. Une passerelle Mobile
+  Money (activation automatique) pourra être branchée via `src/lib/payments/` avec vos clés API.
+- Une ancienne course ponctuelle créée avant la migration reste en base (contrainte
+  `delivery_jobs_store_only` laissée `NOT VALID` pour ne pas supprimer de données).
+- Les comptes et données de test utilisés pendant le développement ont été supprimés.

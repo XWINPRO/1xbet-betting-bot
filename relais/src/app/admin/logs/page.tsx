@@ -1,6 +1,8 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
+import { msg } from "@/i18n/msg";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { formatDateTime } from "@/lib/format";
 import { pageNumber } from "@/lib/search";
 import { param } from "@/lib/utils";
 import { EmptyState, PageContainer, PageHeader } from "@/components/ui/page";
@@ -8,43 +10,50 @@ import { Panel } from "@/components/ui/panel";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 
-export const metadata = { title: "Journal d'activité" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Journal d'activité") };
+}
 const PAGE = 50;
 
 const ACTIONS: Record<string, string> = {
-  "store.created": "Boutique créée",
-  "order.created": "Commande créée",
-  "delivery.created": "Course créée",
-  "delivery.assigned": "Course attribuée",
-  "delivery.cancelled": "Course annulée",
-  "courier.added": "Livreur ajouté",
-  "courier.updated": "Livreur modifié",
-  "courier.suspended": "Accès livreur suspendu",
-  "courier.reactivated": "Accès livreur réactivé",
-  "courier.applied": "Candidature livreur",
-  "staff.invited": "Employé invité",
-  "staff.permissions_updated": "Permissions modifiées",
-  "staff.removed": "Employé retiré",
-  "invitation.accepted": "Invitation acceptée",
-  "on_demand.created": "Livraison ponctuelle demandée",
-  "payment.recorded": "Paiement enregistré",
-  "payment.confirmed": "Paiement confirmé",
-  "payment.failed": "Paiement rejeté",
-  "admin.setting_updated": "Paramètre modifié",
-  "admin.user_suspended": "Utilisateur suspendu",
-  "admin.user_reactivated": "Utilisateur réactivé",
-  "admin.store_suspended": "Boutique suspendue",
-  "admin.store_active": "Boutique réactivée",
-  "admin.granted": "Droits admin accordés",
-  "admin.revoked": "Droits admin retirés",
-  "admin.courier_approve": "Livreur validé",
-  "admin.courier_reject": "Livreur refusé",
-  "admin.courier_suspend": "Livreur suspendu",
-  "admin.courier_reactivate": "Livreur réactivé",
+  "store.created": msg("Boutique créée"),
+  "order.created": msg("Commande créée"),
+  "delivery.created": msg("Course créée"),
+  "delivery.assigned": msg("Course attribuée"),
+  "delivery.cancelled": msg("Course annulée"),
+  "courier.added": msg("Livreur ajouté"),
+  "courier.updated": msg("Livreur modifié"),
+  "courier.suspended": msg("Accès livreur suspendu"),
+  "courier.reactivated": msg("Accès livreur réactivé"),
+  "staff.invited": msg("Employé invité"),
+  "staff.permissions_updated": msg("Permissions modifiées"),
+  "staff.removed": msg("Employé retiré"),
+  "invitation.accepted": msg("Invitation acceptée"),
+  "payment.recorded": msg("Paiement enregistré"),
+  "payment.confirmed": msg("Paiement confirmé"),
+  "payment.failed": msg("Paiement rejeté"),
+  "admin.setting_updated": msg("Paramètre modifié"),
+  "admin.user_suspended": msg("Utilisateur suspendu"),
+  "admin.user_reactivated": msg("Utilisateur réactivé"),
+  "admin.store_suspended": msg("Boutique suspendue"),
+  "admin.store_active": msg("Boutique réactivée"),
+  "admin.granted": msg("Droits admin accordés"),
+  "admin.revoked": msg("Droits admin retirés"),
+  "admin.courier_suspended": msg("Livreur suspendu"),
+  "admin.courier_reactivated": msg("Livreur réactivé"),
+  "subscription.requested": msg("Abonnement demandé"),
+  "subscription.cancelled": msg("Demande d'abonnement annulée"),
+  "admin.subscription_approved": msg("Abonnement activé"),
+  "admin.subscription_rejected": msg("Demande d'abonnement refusée"),
+  "admin.subscription_granted": msg("Abonnement offert"),
+  "admin.subscription_ended": msg("Abonnement arrêté"),
+  "admin.plan_updated": msg("Plan modifié"),
 };
 
 export default async function AdminLogsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
+  const { t, tn, f } = await getI18n();
   const sp = await searchParams;
   const page = pageNumber(param(sp.page));
   const supabase = await createSupabaseServerClient();
@@ -56,28 +65,28 @@ export default async function AdminLogsPage({ searchParams }: { searchParams: Pr
 
   return (
     <PageContainer>
-      <PageHeader title="Journal d'activité" description="Actions sensibles effectuées sur la plateforme." />
+      <PageHeader title={t("Journal d'activité")} description={t("Actions sensibles effectuées sur la plateforme.")} />
       <Panel>
         {!logs?.length ? (
-          <EmptyState title="Aucune activité enregistrée" />
+          <EmptyState title={t("Aucune activité enregistrée")} />
         ) : (
           <>
             <TableWrap>
               <Table>
                 <THead>
                   <tr>
-                    <TH>Date</TH>
-                    <TH>Action</TH>
-                    <TH>Auteur</TH>
-                    <TH className="hidden md:table-cell">Contexte</TH>
+                    <TH>{t("Date")}</TH>
+                    <TH>{t("Action")}</TH>
+                    <TH>{t("Auteur")}</TH>
+                    <TH className="hidden md:table-cell">{t("Contexte")}</TH>
                   </tr>
                 </THead>
                 <tbody>
                   {logs.map((l) => (
                     <TR key={l.id}>
-                      <TD className="whitespace-nowrap text-ink-3">{formatDateTime(l.created_at)}</TD>
-                      <TD>{ACTIONS[l.action] ?? l.action}</TD>
-                      <TD>{l.profiles?.full_name || l.profiles?.email || <span className="text-ink-4">Visiteur / système</span>}</TD>
+                      <TD className="whitespace-nowrap text-ink-3">{f.dateTime(l.created_at)}</TD>
+                      <TD>{ACTIONS[l.action] ? t(ACTIONS[l.action]) : l.action}</TD>
+                      <TD>{l.profiles?.full_name || l.profiles?.email || <span className="text-ink-4">{t("Visiteur / système")}</span>}</TD>
                       <TD className="hidden max-w-[360px] truncate font-mono text-xs text-ink-3 md:table-cell">
                         {l.stores?.name ? `${l.stores.name} · ` : ""}
                         {Object.entries((l.metadata as Record<string, unknown>) ?? {})

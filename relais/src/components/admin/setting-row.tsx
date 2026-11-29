@@ -7,21 +7,37 @@ import { updateSettingAction } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useI18n } from "@/i18n/client";
 
-export function SettingRow({ settingKey, label, description, value, unit }: { settingKey: string; label: string; description: string | null; value: number | boolean; unit?: string }) {
+export function SettingRow({
+  settingKey,
+  label,
+  description,
+  value,
+  unit,
+  placeholder,
+}: {
+  settingKey: string;
+  label: string;
+  description: string | null;
+  value: number | boolean | string;
+  unit?: string;
+  placeholder?: string;
+}) {
+  const { t } = useI18n();
   const router = useRouter();
   const [v, setV] = React.useState(value);
   const [pending, setPending] = React.useState(false);
   const dirty = v !== value;
-  async function save(next: number | boolean) {
+  async function save(next: number | boolean | string) {
     setPending(true);
-    const res = await updateSettingAction(settingKey, next);
+    const res = await updateSettingAction(settingKey, typeof next === "string" ? next.trim() : next);
     setPending(false);
     if (!res.ok) {
       setV(value);
-      return toast.error(res.error);
+      return toast.error(t(res.error));
     }
-    toast.success("Paramètre enregistré.");
+    toast.success(t("Paramètre enregistré."));
     router.refresh();
   }
   return (
@@ -43,11 +59,17 @@ export function SettingRow({ settingKey, label, description, value, unit }: { se
       ) : (
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Input type="number" min={0} value={v as number} onChange={(e) => setV(Number(e.target.value))} className="w-28 pr-9 text-right" aria-label={label} />
-            {unit ? <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-ink-4">{unit}</span> : null}
+            {typeof value === "string" ? (
+              <Input value={v as string} placeholder={placeholder} maxLength={200} onChange={(e) => setV(e.target.value)} className="w-56" aria-label={label} />
+            ) : (
+              <>
+                <Input type="number" min={0} value={v as number} onChange={(e) => setV(Number(e.target.value))} className="w-28 pr-9 text-right" aria-label={label} />
+                {unit ? <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-ink-4">{unit}</span> : null}
+              </>
+            )}
           </div>
           <Button size="sm" variant={dirty ? "primary" : "secondary"} disabled={!dirty} loading={pending} onClick={() => save(v)}>
-            Enregistrer
+            {t("Enregistrer")}
           </Button>
         </div>
       )}
