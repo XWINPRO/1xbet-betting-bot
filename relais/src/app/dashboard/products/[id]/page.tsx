@@ -1,3 +1,5 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStorePermission } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -5,11 +7,15 @@ import { PageContainer, PageHeader } from "@/components/ui/page";
 import { ProductForm } from "@/components/products/product-form";
 import type { ProductVariant } from "@/types/domain";
 
-export const metadata = { title: "Modifier le produit" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Modifier le produit") };
+}
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await requireStorePermission("products.manage");
+  const { t } = await getI18n();
   const supabase = await createSupabaseServerClient();
   const [{ data: product }, { data: categories }] = await Promise.all([
     supabase.from("products").select("*").eq("id", id).eq("store_id", ctx.storeId).maybeSingle(),
@@ -18,7 +24,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   if (!product) notFound();
   return (
     <PageContainer>
-      <PageHeader title={product.name} back={{ href: "/dashboard/products", label: "Produits" }} />
+      <PageHeader title={product.name} back={{ href: "/dashboard/products", label: t("Produits") }} />
       <ProductForm
         storeId={ctx.storeId}
         productId={product.id}

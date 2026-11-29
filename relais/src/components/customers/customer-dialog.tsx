@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ export type CustomerValue = {
 };
 
 export function CustomerDialog({ initial, mode }: { initial?: CustomerValue; mode: "create" | "edit" }) {
+  const { t } = useI18n();
   const router = useRouter();
   const empty: CustomerValue = { full_name: "", phone: "", whatsapp: "", email: "", address: "", lat: null, lng: null, notes: "" };
   const [open, setOpen] = React.useState(false);
@@ -46,20 +48,20 @@ export function CustomerDialog({ initial, mode }: { initial?: CustomerValue; mod
     >
       {mode === "create" ? (
         <Button variant="primary" onClick={() => setOpen(true)}>
-          <Plus /> Ajouter un client
+          <Plus /> {t("Ajouter un client")}
         </Button>
       ) : (
         <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-          <Pencil /> Modifier
+          <Pencil /> {t("Modifier")}
         </Button>
       )}
       <DialogContent
         size="lg"
-        title={mode === "create" ? "Nouveau client" : "Modifier le client"}
+        title={mode === "create" ? t("Nouveau client") : t("Modifier le client")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)}>
-              Annuler
+              {t("Annuler")}
             </Button>
             <Button
               variant="primary"
@@ -70,40 +72,40 @@ export function CustomerDialog({ initial, mode }: { initial?: CustomerValue; mod
                 setPending(false);
                 if (!res.ok) {
                   setErrors(res.fieldErrors ?? {});
-                  toast.error(res.error);
+                  toast.error(t(res.error));
                   return;
                 }
-                toast.success("Client enregistré.");
+                toast.success(t("Client enregistré."));
                 setOpen(false);
                 if (mode === "create") router.push(`/dashboard/customers/${res.data.id}`);
                 router.refresh();
               }}
             >
-              Enregistrer
+              {t("Enregistrer")}
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nom" htmlFor="cu-name" error={errors.full_name}>
+            <Field label={t("Nom")} htmlFor="cu-name" error={errors.full_name}>
               <Input id="cu-name" value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} />
             </Field>
-            <Field label="Téléphone" htmlFor="cu-phone" error={errors.phone}>
+            <Field label={t("Téléphone")} htmlFor="cu-phone" error={errors.phone}>
               <Input id="cu-phone" type="tel" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} />
             </Field>
-            <Field label="WhatsApp" htmlFor="cu-wa" optional error={errors.whatsapp} hint="Si différent du téléphone.">
+            <Field label={t("WhatsApp")} htmlFor="cu-wa" optional error={errors.whatsapp} hint={t("Si différent du téléphone.")}>
               <Input id="cu-wa" type="tel" value={v.whatsapp} onChange={(e) => setV({ ...v, whatsapp: e.target.value })} />
             </Field>
-            <Field label="E-mail" htmlFor="cu-email" optional error={errors.email}>
+            <Field label={t("E-mail")} htmlFor="cu-email" optional error={errors.email}>
               <Input id="cu-email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
             </Field>
           </div>
-          <Field label="Adresse habituelle" htmlFor="cu-address" optional>
+          <Field label={t("Adresse habituelle")} htmlFor="cu-address" optional>
             <Input id="cu-address" value={v.address} onChange={(e) => setV({ ...v, address: e.target.value })} />
           </Field>
           <LocationPicker value={point} onChange={(p) => setV({ ...v, lat: p?.lat ?? null, lng: p?.lng ?? null })} kind="dropoff" height={200} />
-          <Field label="Notes" htmlFor="cu-notes" optional>
+          <Field label={t("Notes")} htmlFor="cu-notes" optional>
             <Textarea id="cu-notes" rows={2} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
           </Field>
         </div>

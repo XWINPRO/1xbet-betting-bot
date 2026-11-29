@@ -1,8 +1,10 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import { requireStorePermission } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getStoreStats } from "@/lib/data/dashboard";
 import { resolvePeriod } from "@/lib/period";
-import { formatMoney, formatNumber, formatShortDate, formatDate } from "@/lib/format";
+
 import { ORDER_SOURCE, PAYMENT_METHOD } from "@/lib/status";
 import { param } from "@/lib/utils";
 import { EmptyState, PageContainer, PageHeader, Stat, StatStrip } from "@/components/ui/page";
@@ -12,17 +14,23 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { BarChart, BarList } from "@/components/charts/bar-chart";
 import type { OrderSource, PaymentMethod } from "@/types/domain";
 
-export const metadata = { title: "Statistiques" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Statistiques") };
+}
+
+import { msg } from "@/i18n/msg";
 
 const PERIOD_OPTIONS = [
-  { key: "7d", label: "7 jours" },
-  { key: "30d", label: "30 jours" },
-  { key: "90d", label: "90 jours" },
+  { key: "7d", label: msg("7 jours") },
+  { key: "30d", label: msg("30 jours") },
+  { key: "90d", label: msg("90 jours") },
 ];
 
 export default async function StatsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const ctx = await requireStorePermission("stats.view");
+  const { t, f } = await getI18n();
   const supabase = await createSupabaseServerClient();
   const requested = param(sp.period);
   const period = resolvePeriod(requested === "today" ? "7d" : requested ?? "30d");
@@ -39,8 +47,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
 
   const days = (series.data ?? []).map((d) => ({
     key: d.bucket_day,
-    label: formatShortDate(`${d.bucket_day}T12:00:00Z`),
-    fullLabel: formatDate(`${d.bucket_day}T12:00:00Z`),
+    label: f.shortDate(`${d.bucket_day}T12:00:00Z`),
+    fullLabel: f.date(`${d.bucket_day}T12:00:00Z`),
     orders: d.orders_count,
     revenue: Number(d.revenue_amount),
     delivered: d.delivered_count,
@@ -50,12 +58,12 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const bySource = Object.entries(
     (orders.data ?? []).reduce<Record<string, number>>((acc, o) => ((acc[o.source] = (acc[o.source] ?? 0) + 1), acc), {}),
   )
-    .map(([k, v]) => ({ label: ORDER_SOURCE[k as OrderSource] ?? k, value: v }))
+    .map(([k, v]) => ({ label: ORDER_SOURCE[k as OrderSource] ? t(ORDER_SOURCE[k as OrderSource]) : k, value: v }))
     .sort((a, b) => b.value - a.value);
   const byMethod = Object.entries(
-    (txs.data ?? []).reduce<Record<string, number>>((acc, t) => ((acc[t.method] = (acc[t.method] ?? 0) + Number(t.amount)), acc), {}),
+    (txs.data ?? []).reduce<Record<string, number>>((acc, tx) => ((acc[tx.method] = (acc[tx.method] ?? 0) + Number(tx.amount)), acc), {}),
   )
-    .map(([k, v]) => ({ label: PAYMENT_METHOD[k as PaymentMethod] ?? k, value: v }))
+    .map(([k, v]) => ({ label: PAYMENT_METHOD[k as PaymentMethod] ? t(PAYMENT_METHOD[k as PaymentMethod]) : k, value: v }))
     .sort((a, b) => b.value - a.value);
   const finished = stats.delivered_count + stats.failed_count;
   const successRate = finished ? Math.round((stats.delivered_count / finished) * 100) : null;
@@ -63,79 +71,79 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   return (
     <PageContainer>
       <PageHeader
-        title="Statistiques"
-        description={`Ventes et livraisons — ${period.label}, calculées à partir de vos données.`}
+        title={t("Statistiques")}
+        description={t("Ventes et livraisons — {period}, calculées à partir de vos données.", { period: t(period.label) })}
         actions={
           <FilterTabs
             className="rounded-md border border-line bg-surface px-1"
             active={period.key}
-            items={PERIOD_OPTIONS.map((p) => ({ key: p.key, label: p.label, href: `/dashboard/stats?period=${p.key}` }))}
+            items={PERIOD_OPTIONS.map((p) => ({ key: p.key, label: t(p.label), href: `/dashboard/stats?period=${p.key}` }))}
           />
         }
       />
       <StatStrip className="mb-6">
-        <Stat label="Chiffre d'affaires livré" value={formatMoney(stats.revenue, currency)} />
-        <Stat label="Encaissé (confirmé)" value={formatMoney(stats.collected, currency)} hint={stats.pending_cash ? `${formatMoney(stats.pending_cash, currency)} à confirmer` : undefined} />
-        <Stat label="Commandes" value={formatNumber(stats.orders_count)} />
-        <Stat label="Panier moyen" value={stats.avg_order_value !== null ? formatMoney(stats.avg_order_value, currency) : "—"} />
-        <Stat label="Taux de réussite" value={successRate !== null ? `${successRate} %` : "—"} hint={`${stats.delivered_count} livrées · ${stats.failed_count} échecs`} />
+        <Stat label={t("Chiffre d'affaires livré")} value={f.money(stats.revenue, currency)} />
+        <Stat label={t("Encaissé (confirmé)")} value={f.money(stats.collected, currency)} hint={stats.pending_cash ? t("{amount} à confirmer", { amount: f.money(stats.pending_cash, currency) }) : undefined} />
+        <Stat label={t("Commandes")} value={f.number(stats.orders_count)} />
+        <Stat label={t("Panier moyen")} value={stats.avg_order_value !== null ? f.money(stats.avg_order_value, currency) : "—"} />
+        <Stat label={t("Taux de réussite")} value={successRate !== null ? `${successRate} %` : "—"} hint={t("{d} livrées · {f} échecs", { d: stats.delivered_count, f: stats.failed_count })} />
       </StatStrip>
 
       {!hasActivity ? (
         <Panel>
-          <EmptyState title="Aucune activité sur la période" description="Les graphiques s'afficheront dès les premières commandes et livraisons. Aucune donnée n'est simulée." />
+          <EmptyState title={t("Aucune activité sur la période")} description={t("Les graphiques s'afficheront dès les premières commandes et livraisons. Aucune donnée n'est simulée.")} />
         </Panel>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <Panel>
-            <PanelHeader title="Commandes par jour" description="Date de création" />
+            <PanelHeader title={t("Commandes par jour")} description={t("Date de création")} />
             <PanelBody>
-              <BarChart title="Commandes par jour" data={days.map((d) => ({ key: d.key, label: d.label, fullLabel: d.fullLabel, values: { orders: d.orders } }))} series={[{ key: "orders", label: "Commandes", color: "#2563EB" }]} />
+              <BarChart title={t("Commandes par jour")} data={days.map((d) => ({ key: d.key, label: d.label, fullLabel: d.fullLabel, values: { orders: d.orders } }))} series={[{ key: "orders", label: t("Commandes"), color: "#2563EB" }]} />
             </PanelBody>
           </Panel>
           <Panel>
-            <PanelHeader title="Chiffre d'affaires livré par jour" description="Date de livraison" />
+            <PanelHeader title={t("Chiffre d'affaires livré par jour")} description={t("Date de livraison")} />
             <PanelBody>
               <BarChart
-                title="Chiffre d'affaires livré par jour"
+                title={t("Chiffre d'affaires livré par jour")}
                 data={days.map((d) => ({ key: d.key, label: d.label, fullLabel: d.fullLabel, values: { revenue: d.revenue } }))}
-                series={[{ key: "revenue", label: "Chiffre d'affaires", color: "#2563EB" }]}
+                series={[{ key: "revenue", label: t("Chiffre d'affaires"), color: "#2563EB" }]}
                 format={{ kind: "money", currency }}
               />
             </PanelBody>
           </Panel>
           <Panel className="lg:col-span-2">
-            <PanelHeader title="Livraisons terminées par jour" />
+            <PanelHeader title={t("Livraisons terminées par jour")} />
             <PanelBody>
               <BarChart
-                title="Livraisons réussies et échouées par jour"
+                title={t("Livraisons réussies et échouées par jour")}
                 height={200}
                 data={days.map((d) => ({ key: d.key, label: d.label, fullLabel: d.fullLabel, values: { delivered: d.delivered, failed: d.failed } }))}
                 series={[
-                  { key: "delivered", label: "Livrées", color: "#15803D" },
-                  { key: "failed", label: "Échecs", color: "#DC2626" },
+                  { key: "delivered", label: t("Livrées"), color: "#15803D" },
+                  { key: "failed", label: t("Échecs"), color: "#DC2626" },
                 ]}
               />
             </PanelBody>
           </Panel>
           <Panel>
-            <PanelHeader title="Origine des commandes" />
-            <PanelBody>{bySource.length ? <BarList items={bySource} /> : <p className="text-[13px] text-ink-3">Aucune commande.</p>}</PanelBody>
+            <PanelHeader title={t("Origine des commandes")} />
+            <PanelBody>{bySource.length ? <BarList items={bySource} /> : <p className="text-[13px] text-ink-3">{t("Aucune commande.")}</p>}</PanelBody>
           </Panel>
           <Panel>
-            <PanelHeader title="Encaissements confirmés par moyen" />
-            <PanelBody>{byMethod.length ? <BarList items={byMethod} format={{ kind: "money", currency }} /> : <p className="text-[13px] text-ink-3">Aucun encaissement confirmé.</p>}</PanelBody>
+            <PanelHeader title={t("Encaissements confirmés par moyen")} />
+            <PanelBody>{byMethod.length ? <BarList items={byMethod} format={{ kind: "money", currency }} /> : <p className="text-[13px] text-ink-3">{t("Aucun encaissement confirmé.")}</p>}</PanelBody>
           </Panel>
           <Panel>
-            <PanelHeader title="Produits les plus vendus" />
+            <PanelHeader title={t("Produits les plus vendus")} />
             {top.data?.length ? (
               <TableWrap>
                 <Table>
                   <THead>
                     <tr>
-                      <TH>Produit</TH>
-                      <TH align="right">Quantité</TH>
-                      <TH align="right">Montant</TH>
+                      <TH>{t("Produit")}</TH>
+                      <TH align="right">{t("Quantité")}</TH>
+                      <TH align="right">{t("Montant")}</TH>
                     </tr>
                   </THead>
                   <tbody>
@@ -143,27 +151,27 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                       <TR key={p.product_name}>
                         <TD className="max-w-[220px] truncate">{p.product_name}</TD>
                         <TD align="right">{p.quantity_sold}</TD>
-                        <TD align="right">{formatMoney(p.revenue_amount, currency)}</TD>
+                        <TD align="right">{f.money(p.revenue_amount, currency)}</TD>
                       </TR>
                     ))}
                   </tbody>
                 </Table>
               </TableWrap>
             ) : (
-              <p className="px-5 py-4 text-[13px] text-ink-3">Aucune vente.</p>
+              <p className="px-5 py-4 text-[13px] text-ink-3">{t("Aucune vente.")}</p>
             )}
           </Panel>
           <Panel>
-            <PanelHeader title="Performance des livreurs" description="Durée moyenne : acceptation → livraison" />
+            <PanelHeader title={t("Performance des livreurs")} description={t("Durée moyenne : acceptation → livraison")} />
             {perf.data?.length ? (
               <TableWrap>
                 <Table>
                   <THead>
                     <tr>
-                      <TH>Livreur</TH>
-                      <TH align="right">Livrées</TH>
-                      <TH align="right">Échecs</TH>
-                      <TH align="right">Durée moy.</TH>
+                      <TH>{t("Livreur")}</TH>
+                      <TH align="right">{t("Livrées")}</TH>
+                      <TH align="right">{t("Échecs")}</TH>
+                      <TH align="right">{t("Durée moy.")}</TH>
                     </tr>
                   </THead>
                   <tbody>
@@ -179,7 +187,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                 </Table>
               </TableWrap>
             ) : (
-              <p className="px-5 py-4 text-[13px] text-ink-3">Aucune course terminée.</p>
+              <p className="px-5 py-4 text-[13px] text-ink-3">{t("Aucune course terminée.")}</p>
             )}
           </Panel>
         </div>

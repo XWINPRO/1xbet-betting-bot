@@ -1,9 +1,10 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ImageOff, Package, Plus } from "lucide-react";
 import { getSiteUrl, getStoreContext } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { formatMoney } from "@/lib/format";
 import { PRODUCT_STATUS } from "@/lib/status";
 import { publicAssetUrl } from "@/lib/storage";
 import { pageNumber, sanitizeSearch } from "@/lib/search";
@@ -21,7 +22,10 @@ import { ProductRowActions, ProductStatusToggle } from "@/components/products/pr
 import { CategoryManager } from "@/components/products/category-manager";
 import type { ProductStatus } from "@/types/domain";
 
-export const metadata = { title: "Produits" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Produits") };
+}
 const PAGE_SIZE = 30;
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -29,6 +33,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const ctx = await getStoreContext();
   if (!(ctx.can("products.view") || ctx.can("products.manage") || ctx.can("orders.create"))) redirect("/dashboard?denied=1");
   const canManage = ctx.can("products.manage");
+  const i18n = await getI18n();
+  const { t, f } = i18n;
   const supabase = await createSupabaseServerClient();
   const tab = param(sp.tab) ?? "all";
   const q = sanitizeSearch(param(sp.q));
@@ -69,15 +75,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   return (
     <PageContainer>
       <PageHeader
-        title="Produits"
-        description="Votre catalogue, affiché sur la boutique en ligne et utilisé pour la saisie des commandes."
+        title={t("Produits")}
+        description={t("Votre catalogue, affiché sur la boutique en ligne et utilisé pour la saisie des commandes.")}
         actions={
           canManage ? (
             <>
               <CategoryManager categories={(categories ?? []).map((c) => ({ ...c, count: allForCounts?.filter((p) => p.category_id === c.id).length ?? 0 }))} />
               <Button asChild variant="primary">
                 <Link href="/dashboard/products/new">
-                  <Plus /> Ajouter un produit
+                  <Plus /> {t("Ajouter un produit")}
                 </Link>
               </Button>
             </>
@@ -89,31 +95,31 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <FilterTabs
             active={tab}
             items={[
-              { key: "all", label: "Tous", href: href({ tab: null, page: null }) },
-              { key: "active", label: "En vente", href: href({ tab: "active", page: null }) },
-              { key: "inactive", label: "Masqués", href: href({ tab: "inactive", page: null }) },
-              { key: "out", label: "En rupture", href: href({ tab: "out", page: null }) },
-              { key: "archived", label: "Archivés", href: href({ tab: "archived", page: null }) },
+              { key: "all", label: t("Tous"), href: href({ tab: null, page: null }) },
+              { key: "active", label: t("En vente"), href: href({ tab: "active", page: null }) },
+              { key: "inactive", label: t("Masqués"), href: href({ tab: "inactive", page: null }) },
+              { key: "out", label: t("En rupture"), href: href({ tab: "out", page: null }) },
+              { key: "archived", label: t("Archivés"), href: href({ tab: "archived", page: null }) },
             ]}
           />
           <div className="flex gap-2 pb-2.5">
             <ParamSelect
               param="category"
-              label="Catégorie"
-              options={[{ value: "", label: "Toutes catégories" }, { value: "none", label: "Sans catégorie" }, ...(categories ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+              label={t("Catégorie")}
+              options={[{ value: "", label: t("Toutes catégories") }, { value: "none", label: t("Sans catégorie") }, ...(categories ?? []).map((c) => ({ value: c.id, label: c.name }))]}
             />
-            <SearchInput placeholder="Nom ou SKU" />
+            <SearchInput placeholder={t("Nom ou SKU")} />
           </div>
         </div>
         {!products?.length ? (
           <EmptyState
             icon={<Package />}
-            title={hasAny ? "Aucun produit ne correspond" : "Votre catalogue est vide"}
-            description={hasAny ? "Modifiez la recherche ou les filtres." : "Ajoutez vos produits avec photos, prix et stock : ils apparaîtront sur votre boutique en ligne."}
+            title={hasAny ? t("Aucun produit ne correspond") : t("Votre catalogue est vide")}
+            description={hasAny ? t("Modifiez la recherche ou les filtres.") : t("Ajoutez vos produits avec photos, prix et stock : ils apparaîtront sur votre boutique en ligne.")}
             action={
               !hasAny && canManage ? (
                 <Button asChild variant="primary">
-                  <Link href="/dashboard/products/new">Ajouter un produit</Link>
+                  <Link href="/dashboard/products/new">{t("Ajouter un produit")}</Link>
                 </Button>
               ) : null
             }
@@ -124,11 +130,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <Table>
                 <THead>
                   <tr>
-                    <TH>Produit</TH>
-                    <TH className="hidden md:table-cell">Catégorie</TH>
-                    <TH align="right">Prix</TH>
-                    <TH align="right" className="hidden sm:table-cell">Stock</TH>
-                    <TH>Statut</TH>
+                    <TH>{t("Produit")}</TH>
+                    <TH className="hidden md:table-cell">{t("Catégorie")}</TH>
+                    <TH align="right">{t("Prix")}</TH>
+                    <TH align="right" className="hidden sm:table-cell">{t("Stock")}</TH>
+                    <TH>{t("Statut")}</TH>
                     <TH className="w-10" />
                   </tr>
                 </THead>
@@ -165,15 +171,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                         <TD align="right">
                           {p.promo_price !== null ? (
                             <>
-                              <span className="font-medium">{formatMoney(p.promo_price, ctx.store.currency)}</span>
-                              <span className="block text-xs text-ink-4 line-through">{formatMoney(p.price, ctx.store.currency)}</span>
+                              <span className="font-medium">{f.money(p.promo_price, ctx.store.currency)}</span>
+                              <span className="block text-xs text-ink-4 line-through">{f.money(p.price, ctx.store.currency)}</span>
                             </>
                           ) : (
-                            <span className="font-medium">{formatMoney(p.price, ctx.store.currency)}</span>
+                            <span className="font-medium">{f.money(p.price, ctx.store.currency)}</span>
                           )}
                         </TD>
                         <TD align="right" className="hidden sm:table-cell">
-                          {p.track_stock ? <span className={(p.stock ?? 0) <= 0 ? "font-medium text-danger-ink" : (p.stock ?? 0) <= 3 ? "text-warning-ink" : ""}>{p.stock ?? 0}</span> : <span className="text-ink-4">Non suivi</span>}
+                          {p.track_stock ? <span className={(p.stock ?? 0) <= 0 ? "font-medium text-danger-ink" : (p.stock ?? 0) <= 3 ? "text-warning-ink" : ""}>{p.stock ?? 0}</span> : <span className="text-ink-4">{t("Non suivi")}</span>}
                         </TD>
                         <TD>
                           <div className="flex items-center gap-2.5">
@@ -187,7 +193,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                             status={p.status}
                             canManage={canManage}
                             shareUrl={shareUrl}
-                            shareText={shareUrl ? waMessages.productShare({ storeName: ctx.store.name, productName: p.name, price: p.promo_price ?? p.price, currency: ctx.store.currency, url: shareUrl }) : ""}
+                            shareText={shareUrl ? waMessages(i18n).productShare({ storeName: ctx.store.name, productName: p.name, price: p.promo_price ?? p.price, currency: ctx.store.currency, url: shareUrl }) : ""}
                           />
                         </TD>
                       </TR>

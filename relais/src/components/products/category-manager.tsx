@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
 export function CategoryManager({ categories }: { categories: { id: string; name: string; count: number }[] }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null);
@@ -19,26 +21,26 @@ export function CategoryManager({ categories }: { categories: { id: string; name
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        <Tags /> Catégories
+        <Tags /> {t("Catégories")}
       </Button>
-      <DialogContent title="Catégories" description="Organisez votre catalogue et la navigation de votre boutique.">
+      <DialogContent title={t("Catégories")} description={t("Organisez votre catalogue et la navigation de votre boutique.")}>
         <form
           className="mb-4 flex gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const res = await createCategoryAction(name);
-            if (!res.ok) return toast.error(res.error);
+            if (!res.ok) return toast.error(t(res.error));
             setName("");
             router.refresh();
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom de la catégorie" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Nom de la catégorie")} />
           <Button type="submit" variant="primary" disabled={!name.trim()}>
-            Ajouter
+            {t("Ajouter")}
           </Button>
         </form>
         {categories.length === 0 ? (
-          <p className="text-[13px] text-ink-3">Aucune catégorie.</p>
+          <p className="text-[13px] text-ink-3">{t("Aucune catégorie.")}</p>
         ) : (
           <ul className="divide-y divide-line rounded-md border border-line">
             {categories.map((c) => (
@@ -54,10 +56,10 @@ export function CategoryManager({ categories }: { categories: { id: string; name
                   <Button
                     size="icon-sm"
                     variant="primary"
-                    aria-label="Enregistrer"
+                    aria-label={t("Enregistrer")}
                     onClick={async () => {
                       const res = await renameCategoryAction(c.id, draft);
-                      if (!res.ok) return toast.error(res.error);
+                      if (!res.ok) return toast.error(t(res.error));
                       setEditing(null);
                       router.refresh();
                     }}
@@ -65,18 +67,18 @@ export function CategoryManager({ categories }: { categories: { id: string; name
                     <Check />
                   </Button>
                 ) : (
-                  <Button size="icon-sm" variant="ghost" aria-label="Renommer" onClick={() => (setEditing(c.id), setDraft(c.name))}>
+                  <Button size="icon-sm" variant="ghost" aria-label={t("Renommer")} onClick={() => (setEditing(c.id), setDraft(c.name))}>
                     <Pencil />
                   </Button>
                 )}
                 <Button
                   size="icon-sm"
                   variant="danger-ghost"
-                  aria-label="Supprimer"
+                  aria-label={t("Supprimer")}
                   onClick={async () => {
                     const res = await deleteCategoryAction(c.id);
-                    if (!res.ok) return toast.error(res.error);
-                    toast.success(res.message ?? "Supprimée.");
+                    if (!res.ok) return toast.error(t(res.error));
+                    toast.success(t(res.message ?? "Supprimée."));
                     router.refresh();
                   }}
                 >

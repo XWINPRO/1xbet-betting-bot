@@ -1,3 +1,5 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import { requireStoreOwner, getSiteUrl } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PageContainer, PageHeader } from "@/components/ui/page";
@@ -5,10 +7,14 @@ import { StorefrontForm } from "./storefront-form";
 import { defaultHours } from "@/lib/hours";
 import type { OpeningHoursDay } from "@/types/domain";
 
-export const metadata = { title: "Boutique en ligne" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Boutique en ligne") };
+}
 
 export default async function StorefrontPage() {
   const ctx = await requireStoreOwner();
+  const { t } = await getI18n();
   const supabase = await createSupabaseServerClient();
   const { data: s } = await supabase.from("stores").select("*").eq("id", ctx.storeId).single();
   const site = await getSiteUrl();
@@ -16,7 +22,7 @@ export default async function StorefrontPage() {
   const hours = (s.opening_hours as unknown as OpeningHoursDay[])?.length === 7 ? (s.opening_hours as unknown as OpeningHoursDay[]) : defaultHours();
   return (
     <PageContainer>
-      <PageHeader title="Boutique en ligne" description="Votre page publique : identité, contact, horaires, conditions de livraison et paiement." />
+      <PageHeader title={t("Boutique en ligne")} description={t("Votre page publique : identité, contact, horaires, conditions de livraison et paiement.")} />
       <StorefrontForm
         storeId={ctx.storeId}
         siteUrl={site}

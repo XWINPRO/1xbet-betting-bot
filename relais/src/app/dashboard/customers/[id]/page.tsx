@@ -1,9 +1,10 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { getStoreContext } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { formatDate, formatMoney, formatRelative } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { ORDER_STATUS, PAYMENT_STATUS } from "@/lib/status";
 import { whatsappUrl } from "@/lib/whatsapp";
@@ -15,11 +16,15 @@ import { Button } from "@/components/ui/button";
 import { CustomerDialog } from "@/components/customers/customer-dialog";
 import { WhatsAppButton } from "@/components/ui/whatsapp-button";
 
-export const metadata = { title: "Client" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Client") };
+}
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getStoreContext();
+  const { t, f } = await getI18n();
   const supabase = await createSupabaseServerClient();
   const [{ data: c }, { data: orders }] = await Promise.all([
     supabase.from("customers").select("*").eq("id", id).eq("store_id", ctx.storeId).maybeSingle(),
@@ -33,9 +38,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   return (
     <PageContainer>
       <PageHeader
-        back={{ href: "/dashboard/customers", label: "Clients" }}
+        back={{ href: "/dashboard/customers", label: t("Clients") }}
         title={c.full_name}
-        description={`Client depuis le ${formatDate(c.created_at)}`}
+        description={t("Client depuis le {date}", { date: f.date(c.created_at) })}
         actions={
           <>
             <WhatsAppButton href={whatsappUrl(c.whatsapp ?? c.phone)} label="WhatsApp" />
@@ -46,7 +51,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             {ctx.can("orders.create") ? (
               <Button asChild variant="primary">
                 <Link href={`/dashboard/orders/new?customer=${c.id}`}>
-                  <Plus /> Nouvelle commande
+                  <Plus /> {t("Nouvelle commande")}
                 </Link>
               </Button>
             ) : null}
@@ -54,40 +59,40 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         }
       />
       <StatStrip className="mb-6">
-        <Stat label="Commandes" value={orders?.length ?? 0} />
-        <Stat label="Livrées" value={delivered.length} />
-        {showAmounts ? <Stat label="Total livré" value={formatMoney(spent, ctx.store.currency)} /> : null}
-        <Stat label="Dernière commande" value={orders?.[0] ? formatRelative(orders[0].created_at) : "—"} />
+        <Stat label={t("Commandes")} value={orders?.length ?? 0} />
+        <Stat label={t("Livrées")} value={delivered.length} />
+        {showAmounts ? <Stat label={t("Total livré")} value={f.money(spent, ctx.store.currency)} /> : null}
+        <Stat label={t("Dernière commande")} value={orders?.[0] ? f.relative(orders[0].created_at) : "—"} />
       </StatStrip>
       <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         <Panel className="self-start">
-          <PanelHeader title="Coordonnées" />
+          <PanelHeader title={t("Coordonnées")} />
           <div className="px-5 py-2">
             <DescriptionList
               items={[
-                { label: "Téléphone", value: formatPhone(c.phone) },
-                { label: "WhatsApp", value: c.whatsapp ? formatPhone(c.whatsapp) : "—" },
-                { label: "E-mail", value: c.email ?? "—" },
-                { label: "Adresse", value: c.address ?? "—" },
-                { label: "Position GPS", value: c.lat != null ? "Enregistrée" : "—" },
-                { label: "Notes", value: c.notes ?? "—" },
+                { label: t("Téléphone"), value: formatPhone(c.phone) },
+                { label: t("WhatsApp"), value: c.whatsapp ? formatPhone(c.whatsapp) : "—" },
+                { label: t("E-mail"), value: c.email ?? "—" },
+                { label: t("Adresse"), value: c.address ?? "—" },
+                { label: t("Position GPS"), value: c.lat != null ? t("Enregistrée") : "—" },
+                { label: t("Notes"), value: c.notes ?? "—" },
               ]}
             />
           </div>
         </Panel>
         <Panel>
-          <PanelHeader title="Historique des commandes" />
+          <PanelHeader title={t("Historique des commandes")} />
           {!orders?.length ? (
-            <EmptyState compact title="Aucune commande" />
+            <EmptyState compact title={t("Aucune commande")} />
           ) : (
             <TableWrap>
               <Table>
                 <THead>
                   <tr>
-                    <TH>Commande</TH>
-                    <TH>Statut</TH>
-                    <TH className="hidden sm:table-cell">Paiement</TH>
-                    <TH align="right">Total</TH>
+                    <TH>{t("Commande")}</TH>
+                    <TH>{t("Statut")}</TH>
+                    <TH className="hidden sm:table-cell">{t("Paiement")}</TH>
+                    <TH align="right">{t("Total")}</TH>
                   </tr>
                 </THead>
                 <tbody>
@@ -97,7 +102,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                         <Link href={`/dashboard/orders/${o.id}`} className="font-medium hover:text-accent">
                           {o.reference}
                         </Link>
-                        <div className="text-xs text-ink-3">{formatDate(o.created_at)}</div>
+                        <div className="text-xs text-ink-3">{f.date(o.created_at)}</div>
                       </TD>
                       <TD>
                         <StatusBadge map={ORDER_STATUS} value={o.status} />
@@ -105,7 +110,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                       <TD className="hidden sm:table-cell">
                         <StatusBadge map={PAYMENT_STATUS} value={o.payment_status} />
                       </TD>
-                      <TD align="right">{showAmounts ? formatMoney(o.total, o.currency) : "—"}</TD>
+                      <TD align="right">{showAmounts ? f.money(o.total, o.currency) : "—"}</TD>
                     </TR>
                   ))}
                 </tbody>

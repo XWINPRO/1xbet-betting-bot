@@ -1,15 +1,20 @@
 "use client";
 
+import { useI18n } from "@/i18n/client";
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { formatMoney } from "@/lib/format";
+import { createFormatters } from "@/lib/format";
+import type { Locale } from "@/i18n/config";
 
 /** Format des valeurs (sérialisable : passé depuis un composant serveur). */
 export type ValueFormat = { kind: "number" } | { kind: "money"; currency: string };
 
-function formatter(format?: ValueFormat) {
-  return format?.kind === "money" ? (n: number) => formatMoney(n, format.currency) : (n: number) => n.toLocaleString("fr-FR");
+function formatter(locale: Locale, format?: ValueFormat) {
+  const f = createFormatters(locale);
+  return format?.kind === "money" ? (n: number) => f.money(n, format.currency) : (n: number) => f.number(n);
 }
+
+const tagOf = (locale: Locale) => (locale === "en" ? "en-GB" : "fr-FR");
 
 export type BarSeries = { key: string; label: string; color: string };
 export type BarDatum = { key: string; label: string; fullLabel?: string; values: Record<string, number> };
@@ -22,10 +27,10 @@ function niceMax(v: number) {
   return nf * exp;
 }
 
-function compact(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M`;
-  if (n >= 10_000) return `${Math.round(n / 1000).toLocaleString("fr-FR")} k`;
-  return n.toLocaleString("fr-FR");
+function compact(n: number, locale: Locale) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString(tagOf(locale), { maximumFractionDigits: 1 })} M`;
+  if (n >= 10_000) return `${Math.round(n / 1000).toLocaleString(tagOf(locale))} k`;
+  return n.toLocaleString(tagOf(locale));
 }
 
 /** Chemin d'une barre avec extrémité de données arrondie (4px), base carrée. */
@@ -53,7 +58,8 @@ export function BarChart({
   title: string;
   className?: string;
 }) {
-  const formatValue = formatter(format);
+  const { t, locale } = useI18n();
+  const formatValue = formatter(locale, format);
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(0);
   const [hover, setHover] = React.useState<number | null>(null);
@@ -68,10 +74,10 @@ export function BarChart({
 
   const totals = data.map((d) => series.reduce((s, se) => s + (d.values[se.key] ?? 0), 0));
   // Données de comptage : graduations entières (pas de « 0,5 commande »).
-  const integers = format?.kind !== "money" && totals.every((t) => Number.isInteger(t));
+  const integers = format?.kind !== "money" && totals.every((n) => Number.isInteger(n));
   const rawMax = Math.max(0, ...totals);
   const max = integers ? Math.max(4, Math.ceil(niceMax(rawMax) / 4) * 4) : niceMax(rawMax);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((r) => r * max);
   const padLeft = 44;
   const padBottom = 22;
   const padTop = 8;
@@ -85,7 +91,7 @@ export function BarChart({
   return (
     <div className={cn("relative", className)}>
       {series.length > 1 ? (
-        <ul className="mb-3 flex flex-wrap gap-4 text-xs text-ink-2" aria-label="Légende">
+        <ul className="mb-3 flex flex-wrap gap-4 text-xs text-ink-2" aria-label={t("Légende")}>
           {series.map((s) => (
             <li key={s.key} className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} aria-hidden />
@@ -97,11 +103,11 @@ export function BarChart({
       <div ref={ref} className="relative w-full" style={{ height }}>
         {width > 0 ? (
           <svg width={width} height={height} role="img" aria-label={title} className="block overflow-visible">
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={padLeft} x2={width} y1={y(t)} y2={y(t)} stroke="#E3E7ED" strokeWidth={1} shapeRendering="crispEdges" />
-                <text x={padLeft - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-3 text-[11px] tabular">
-                  {compact(t)}
+            {ticks.map((tick) => (
+              <g key={tick}>
+                <line x1={padLeft} x2={width} y1={y(tick)} y2={y(tick)} stroke="#E3E7ED" strokeWidth={1} shapeRendering="crispEdges" />
+                <text x={padLeft - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-ink-3 text-[11px] tabular">
+                  {compact(tick, locale)}
                 </text>
               </g>
             ))}
@@ -171,12 +177,12 @@ export function BarChart({
         ) : null}
       </div>
       <details className="mt-3 text-xs">
-        <summary className="cursor-pointer text-ink-3 hover:text-ink">Voir les données</summary>
+        <summary className="cursor-pointer text-ink-3 hover:text-ink">{t("Voir les données")}</summary>
         <div className="mt-2 max-h-56 overflow-y-auto rounded-sm border border-line">
           <table className="w-full text-left">
             <thead className="sticky top-0 bg-subtle">
               <tr>
-                <th className="px-2 py-1.5 font-medium text-ink-3">Jour</th>
+                <th className="px-2 py-1.5 font-medium text-ink-3">{t("Jour")}</th>
                 {series.map((s) => (
                   <th key={s.key} className="px-2 py-1.5 text-right font-medium text-ink-3">
                     {s.label}
@@ -205,7 +211,8 @@ export function BarChart({
 
 /** Barres horizontales simples (répartition), valeurs en texte. */
 export function BarList({ items, format, color = "#2563EB" }: { items: { label: string; value: number }[]; format?: ValueFormat; color?: string }) {
-  const formatValue = formatter(format);
+  const { t, locale } = useI18n();
+  const formatValue = formatter(locale, format);
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <ul className="flex flex-col gap-3">

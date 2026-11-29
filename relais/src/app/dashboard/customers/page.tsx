@@ -1,9 +1,10 @@
+import { getI18n } from "@/i18n/server";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Users } from "lucide-react";
 import { getStoreContext } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { formatMoney, formatRelative } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { pageNumber, sanitizeSearch } from "@/lib/search";
 import { param } from "@/lib/utils";
@@ -15,12 +16,16 @@ import { Pagination } from "@/components/ui/pagination";
 import { Avatar } from "@/components/ui/avatar";
 import { CustomerDialog } from "@/components/customers/customer-dialog";
 
-export const metadata = { title: "Clients" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Clients") };
+}
 const PAGE_SIZE = 30;
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const ctx = await getStoreContext();
+  const { t, f } = await getI18n();
   if (!(ctx.can("customers.view") || ctx.can("orders.create") || ctx.can("orders.edit"))) redirect("/dashboard?denied=1");
   const supabase = await createSupabaseServerClient();
   const q = sanitizeSearch(param(sp.q));
@@ -53,16 +58,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
 
   return (
     <PageContainer>
-      <PageHeader title="Clients" description="Chaque commande enregistre ou met à jour la fiche du client (par numéro de téléphone)." actions={<CustomerDialog mode="create" />} />
+      <PageHeader title={t("Clients")} description={t("Chaque commande enregistre ou met à jour la fiche du client (par numéro de téléphone).")} actions={<CustomerDialog mode="create" />} />
       <Panel>
         <div className="flex justify-end border-b border-line px-5 py-2.5">
-          <SearchInput placeholder="Nom, téléphone, adresse" />
+          <SearchInput placeholder={t("Nom, téléphone, adresse")} />
         </div>
         {!customers?.length ? (
           <EmptyState
             icon={<Users />}
-            title={q ? "Aucun client trouvé" : "Aucun client pour l'instant"}
-            description={q ? "Essayez un autre nom ou numéro." : "Vos clients sont ajoutés automatiquement à chaque commande."}
+            title={q ? t("Aucun client trouvé") : t("Aucun client pour l'instant")}
+            description={q ? t("Essayez un autre nom ou numéro.") : t("Vos clients sont ajoutés automatiquement à chaque commande.")}
           />
         ) : (
           <>
@@ -70,11 +75,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <Table>
                 <THead>
                   <tr>
-                    <TH>Client</TH>
-                    <TH className="hidden md:table-cell">Adresse</TH>
-                    <TH align="right">Commandes</TH>
-                    {showAmounts ? <TH align="right" className="hidden sm:table-cell">Total livré</TH> : null}
-                    <TH className="hidden lg:table-cell">Dernière commande</TH>
+                    <TH>{t("Client")}</TH>
+                    <TH className="hidden md:table-cell">{t("Adresse")}</TH>
+                    <TH align="right">{t("Commandes")}</TH>
+                    {showAmounts ? <TH align="right" className="hidden sm:table-cell">{t("Total livré")}</TH> : null}
+                    <TH className="hidden lg:table-cell">{t("Dernière commande")}</TH>
                   </tr>
                 </THead>
                 <tbody>
@@ -95,10 +100,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                         <TD align="right">{a?.count ?? 0}</TD>
                         {showAmounts ? (
                           <TD align="right" className="hidden sm:table-cell">
-                            {formatMoney(a?.spent ?? 0, ctx.store.currency)}
+                            {f.money(a?.spent ?? 0, ctx.store.currency)}
                           </TD>
                         ) : null}
-                        <TD className="hidden text-ink-3 lg:table-cell">{a?.last ? formatRelative(a.last) : "—"}</TD>
+                        <TD className="hidden text-ink-3 lg:table-cell">{a?.last ? f.relative(a.last) : "—"}</TD>
                       </TR>
                     );
                   })}

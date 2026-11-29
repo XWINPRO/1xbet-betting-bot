@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTri
 import type { ProductStatus } from "@/types/domain";
 
 export function ProductStatusToggle({ id, status, disabled }: { id: string; status: ProductStatus; disabled?: boolean }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [checked, setChecked] = React.useState(status === "active");
   const [pending, startTransition] = React.useTransition();
@@ -19,14 +21,14 @@ export function ProductStatusToggle({ id, status, disabled }: { id: string; stat
     <Switch
       checked={checked}
       disabled={disabled || pending || status === "archived"}
-      aria-label={checked ? "Masquer le produit" : "Mettre en vente"}
+      aria-label={checked ? t("Masquer le produit") : t("Mettre en vente")}
       onCheckedChange={(c) => {
         setChecked(c);
         startTransition(async () => {
           const res = await setProductStatusAction(id, c ? "active" : "inactive");
           if (!res.ok) {
             setChecked(!c);
-            toast.error(res.error);
+            toast.error(t(res.error));
           } else router.refresh();
         });
       }}
@@ -35,16 +37,17 @@ export function ProductStatusToggle({ id, status, disabled }: { id: string; stat
 }
 
 export function ProductRowActions({ id, status, shareUrl, shareText, canManage }: { id: string; status: ProductStatus; shareUrl: string | null; shareText: string; canManage: boolean }) {
+  const { t } = useI18n();
   const router = useRouter();
   async function setStatus(s: ProductStatus) {
     const res = await setProductStatusAction(id, s);
-    if (!res.ok) return toast.error(res.error);
+    if (!res.ok) return toast.error(t(res.error));
     router.refresh();
   }
   return (
     <Dropdown>
       <DropdownTrigger asChild>
-        <Button size="icon-sm" variant="ghost" aria-label="Actions">
+        <Button size="icon-sm" variant="ghost" aria-label={t("Actions")}>
           <Ellipsis />
         </Button>
       </DropdownTrigger>
@@ -52,7 +55,7 @@ export function ProductRowActions({ id, status, shareUrl, shareText, canManage }
         {canManage ? (
           <DropdownItem asChild>
             <Link href={`/dashboard/products/${id}`}>
-              <Pencil /> Modifier
+              <Pencil /> {t("Modifier")}
             </Link>
           </DropdownItem>
         ) : null}
@@ -60,20 +63,20 @@ export function ProductRowActions({ id, status, shareUrl, shareText, canManage }
           <>
             <DropdownItem asChild>
               <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
-                <MessageCircle /> Partager sur WhatsApp
+                <MessageCircle /> {t("Partager sur WhatsApp")}
               </a>
             </DropdownItem>
             <DropdownItem
               onSelect={async () => {
                 await navigator.clipboard.writeText(shareUrl);
-                toast.success("Lien copié.");
+                toast.success(t("Lien copié."));
               }}
             >
-              <Link2 /> Copier le lien
+              <Link2 /> {t("Copier le lien")}
             </DropdownItem>
             <DropdownItem asChild>
               <a href={shareUrl} target="_blank" rel="noopener noreferrer">
-                <ExternalLink /> Voir en boutique
+                <ExternalLink /> {t("Voir en boutique")}
               </a>
             </DropdownItem>
           </>
@@ -82,14 +85,14 @@ export function ProductRowActions({ id, status, shareUrl, shareText, canManage }
           <>
             <DropdownSeparator />
             <DropdownItem onSelect={() => void setStatus("inactive")}>
-              <Eye /> Désarchiver
+              <Eye /> {t("Désarchiver")}
             </DropdownItem>
           </>
         ) : canManage ? (
           <>
             <DropdownSeparator />
             <DropdownItem onSelect={() => void setStatus("archived")}>
-              <EyeOff /> Archiver
+              <EyeOff /> {t("Archiver")}
             </DropdownItem>
           </>
         ) : null}
