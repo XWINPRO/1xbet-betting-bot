@@ -84,6 +84,29 @@ export function waMessages({ t, f }: Tools) {
       return `${hello} ${who}`;
     },
 
+    /** Message à coller dans un groupe WhatsApp : le lien mène à la commande et au paiement. */
+    groupPost(p: { productName: string; price: number | string; currency?: string; url: string; stock?: number | null; preorderEta?: string | null }) {
+      return [
+        `*${p.productName}*`,
+        t("Prix : {amount}", { amount: f.money(p.price, p.currency) }),
+        p.preorderEta
+          ? t("Précommande · arrivée prévue le {date}", { date: f.date(p.preorderEta) })
+          : p.stock !== null && p.stock !== undefined
+            ? t("Plus que {n} disponible(s)", { n: p.stock })
+            : null,
+        t("Commandez et payez ici : {url}", { url: p.url }),
+      ]
+        .filter(Boolean)
+        .join("\n");
+    },
+
+    orderTracking(p: { storeName: string; customerName?: string | null; reference: string; url: string }) {
+      return [
+        p.customerName ? t("Bonjour {name},", { name: p.customerName }) : t("Bonjour,"),
+        t("{store} : suivez votre commande {ref} ici : {url}", { store: p.storeName, ref: p.reference, url: p.url }),
+      ].join("\n");
+    },
+
     productShare(p: { storeName: string; productName: string; price: number | string; currency?: string; url: string }) {
       return `${p.productName} — ${f.money(p.price, p.currency)}\n${t("Chez {store} : {url}", { store: p.storeName, url: p.url })}`;
     },

@@ -31,6 +31,8 @@ const GROUPS: { key: string; label: string; statuses: OrderStatus[] | null }[] =
   { key: "all", label: msg("Toutes"), statuses: null },
   { key: "open", label: msg("À traiter"), statuses: ["new", "confirmed", "preparing", "ready_for_pickup"] },
   { key: "new", label: msg("Nouvelles"), statuses: ["new"] },
+  { key: "preorders", label: msg("Précommandes"), statuses: ["awaiting_arrival"] },
+  { key: "unpaid", label: msg("Paiement en attente"), statuses: ["awaiting_payment"] },
   { key: "shipping", label: msg("En livraison"), statuses: ["handed_to_courier", "in_transit"] },
   { key: "delivered", label: msg("Livrées"), statuses: ["delivered"] },
   { key: "issues", label: msg("Échecs"), statuses: ["delivery_failed"] },

@@ -22,7 +22,7 @@ export default async function NewProductPage() {
         storeId={ctx.storeId}
         productId={null}
         categories={categories ?? []}
-        initial={{ name: "", description: "", price: "", promo_price: "", category_id: "", sku: "", track_stock: false, stock: "", status: "active", images: [], variants: [] }}
+        initial={{ name: "", description: "", price: "", promo_price: "", category_id: "", sku: "", track_stock: false, stock: "", status: "active", images: [], variants: [], sale_mode: "in_stock", preorder_eta: "" }}
       />
     </PageContainer>
   );

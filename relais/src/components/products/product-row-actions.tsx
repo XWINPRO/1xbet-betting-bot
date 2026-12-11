@@ -5,7 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Ellipsis, ExternalLink, EyeOff, Eye, MessageCircle, Pencil, Link2 } from "lucide-react";
+import { Copy, Ellipsis, ExternalLink, EyeOff, Eye, MessageCircle, Pencil, Link2 } from "lucide-react";
 import { setProductStatusAction } from "@/lib/actions/products";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,14 @@ export function ProductRowActions({ id, status, shareUrl, shareText, canManage }
               <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
                 <MessageCircle /> {t("Partager sur WhatsApp")}
               </a>
+            </DropdownItem>
+            <DropdownItem
+              onSelect={async () => {
+                await navigator.clipboard.writeText(shareText);
+                toast.success(t("Message copié : collez-le dans votre groupe."));
+              }}
+            >
+              <Copy /> {t("Copier pour mon groupe")}
             </DropdownItem>
             <DropdownItem
               onSelect={async () => {

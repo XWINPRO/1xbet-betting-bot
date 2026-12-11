@@ -96,3 +96,14 @@ export async function deleteCategoryAction(id: string): Promise<ActionResult> {
   revalidate(ctx.store.slug);
   return ok(null, msg("Catégorie supprimée. Ses produits sont conservés sans catégorie."));
 }
+
+export async function markPreorderArrivedAction(productId: string, note: string): Promise<ActionResult<{ count: number }>> {
+  const ctx = await getStoreContext();
+  if (!ctx.can("orders.edit")) return fail(msg("Action non autorisée."));
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("mark_preorder_arrived", { p_product_id: productId, p_note: note.trim() || undefined });
+  if (error) return fail(toUserMessage(error));
+  revalidatePath("/dashboard/orders");
+  const count = Number(data ?? 0);
+  return ok({ count }, count === 0 ? msg("Aucune précommande payée en attente pour cet article.") : msg("Précommandes confirmées. Les clients le voient sur leur suivi."));
+}

@@ -31,6 +31,8 @@ export type ShopProduct = {
   track_stock: boolean;
   stock: number | null;
   variants: ProductVariant[];
+  sale_mode: "in_stock" | "preorder";
+  preorder_eta: string | null;
 };
 
 export type ShopStore = {
@@ -49,7 +51,18 @@ export type ShopStore = {
   default_delivery_fee: number;
   currency: string;
   accepted_payment_methods: PaymentMethod[];
+  deposit_percent: number | null;
+  preorder_requires_payment: boolean;
+  /** Paiement Mobile Money en ligne configuré sur la plateforme. */
+  online_payments: boolean;
 };
+
+type PaymentPlan = "full" | "deposit" | "on_delivery";
+const ONLINE_METHODS = ["mtn_momo", "orange_money"] as const;
+
+function depositFor(subtotal: number, percent: number) {
+  return Math.ceil((subtotal * percent) / 100 / 100) * 100;
+}
 
 type CartLine = { key: string; product_id: string; variant_id: string | null; quantity: number };
 
@@ -258,7 +271,8 @@ export function Storefront({ store, products, categories, shareBase }: { store: 
                         </div>
                       )}
                       {out ? <span className="absolute top-2 left-2 rounded-xs bg-ink/85 px-1.5 py-0.5 text-[11px] font-medium text-white">{t("Épuisé")}</span> : null}
-                      {!out && p.promo_price !== null ? <span className="absolute top-2 left-2 rounded-xs bg-danger px-1.5 py-0.5 text-[11px] font-medium text-white">{t("Promo")}</span> : null}
+                      {!out && p.sale_mode === "preorder" ? <span className="absolute top-2 left-2 rounded-xs bg-accent px-1.5 py-0.5 text-[11px] font-medium text-white">{t("Précommande")}</span> : null}
+                      {!out && p.sale_mode !== "preorder" && p.promo_price !== null ? <span className="absolute top-2 left-2 rounded-xs bg-danger px-1.5 py-0.5 text-[11px] font-medium text-white">{t("Promo")}</span> : null}
                     </div>
                     <div className="flex flex-1 flex-col p-3">
                       <p className="line-clamp-2 text-[13.5px] font-medium text-ink">{p.name}</p>
@@ -377,6 +391,18 @@ function ProductDialog({
               {f.money(price, store.currency)}
               {product.promo_price !== null && !variant ? <span className="ml-2 text-sm font-normal text-ink-4 line-through">{f.money(product.price, store.currency)}</span> : null}
             </p>
+            {product.sale_mode === "preorder" ? (
+              <Notice tone="neutral">
+                {product.preorder_eta
+                  ? t("Précommande · arrivée prévue le {date}.", { date: f.date(product.preorder_eta) })
+                  : t("Précommande : l'article est commandé pour vous et livré à l'arrivée du lot.")}{" "}
+                {store.preorder_requires_payment
+                  ? store.deposit_percent
+                    ? t("Réservez en payant un acompte de {n} %, le reste à la livraison.", { n: store.deposit_percent })
+                    : t("Paiement à la commande.")
+                  : null}
+              </Notice>
+            ) : null}
             {product.description ? <p className="text-[14px] leading-relaxed whitespace-pre-line text-ink-2">{product.description}</p> : null}
             {product.variants.length ? (
               <Field label={t("Choix")} htmlFor="variant">
@@ -462,14 +488,31 @@ function CartDialog({
   const [mode, setMode] = React.useState<"delivery" | "pickup">("delivery");
   const [point, setPoint] = React.useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = React.useState(false);
-  const [method, setMethod] = React.useState<PaymentMethod>(store.accepted_payment_methods[0] ?? "cash_on_delivery");
+  const hasPreorder = cart.some((l) => byId.get(l.product_id)?.sale_mode === "preorder");
+  const codBlocked = hasPreorder && store.preorder_requires_payment;
+  const onlineMethods = ONLINE_METHODS.filter((m) => store.accepted_payment_methods.includes(m));
+  const online = store.online_payments && onlineMethods.length > 0;
+  const plans: PaymentPlan[] = online
+    ? [
+        "full",
+        ...(store.deposit_percent ? (["deposit"] as const) : []),
+        ...(store.accepted_payment_methods.includes("cash_on_delivery") && !codBlocked ? (["on_delivery"] as const) : []),
+      ]
+    : [];
+  const [plan, setPlan] = React.useState<PaymentPlan>("full");
+  const [operator, setOperator] = React.useState<PaymentMethod>(onlineMethods[0] ?? "mtn_momo");
+  const legacyMethods = PAYMENT_METHODS.filter((m) => store.accepted_payment_methods.includes(m.method) && !(codBlocked && m.method === "cash_on_delivery"));
+  const [method, setMethod] = React.useState<PaymentMethod>(legacyMethods[0]?.method ?? store.accepted_payment_methods[0] ?? "cash_on_delivery");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
-  const [result, setResult] = React.useState<{ reference: string; total: number; lines: { name: string; quantity: number; variant: string | null; total: number }[] } | null>(null);
+  const [result, setResult] = React.useState<{ reference: string; total: number; token: string | null; lines: { name: string; quantity: number; variant: string | null; total: number }[] } | null>(null);
   const fee = mode === "delivery" ? store.default_delivery_fee : 0;
   const total = subtotal + fee;
-  const methods = PAYMENT_METHODS.filter((m) => store.accepted_payment_methods.includes(m.method));
+  const methods = legacyMethods;
+  const activePlan: PaymentPlan | null = online ? (plans.includes(plan) ? plan : plans[0]) : null;
+  const deposit = store.deposit_percent ? Math.min(depositFor(subtotal, store.deposit_percent), total) : 0;
+  const payNow = activePlan === "full" ? total : activePlan === "deposit" ? deposit : 0;
 
   React.useEffect(() => {
     if (open && step === "done") return;
@@ -492,7 +535,8 @@ function CartDialog({
       customer: { name: form.name, phone: form.phone, address: form.address, lat: point?.lat ?? null, lng: point?.lng ?? null },
       items: cart.map((l) => ({ product_id: l.product_id, variant_id: l.variant_id, quantity: l.quantity })),
       delivery_mode: mode,
-      payment_method: method,
+      payment_method: activePlan ? (activePlan === "on_delivery" ? "cash_on_delivery" : operator) : method,
+      payment_plan: activePlan ?? undefined,
       instructions: form.instructions,
     });
     setPending(false);
@@ -501,8 +545,18 @@ function CartDialog({
       setError(res.error);
       return;
     }
-    setResult({ reference: res.data.reference, total: res.data.total, lines });
     setCart([]);
+    if (res.data.tracking_token && (res.data.payment_plan === "full" || res.data.payment_plan === "deposit")) {
+      // Paiement en ligne : la page de suivi affiche le paiement (compte à rebours, opérateur, numéro).
+      try {
+        sessionStorage.setItem(`relais-pay:${res.data.tracking_token}`, JSON.stringify({ method: operator, phone: form.phone, auto: true }));
+      } catch {
+        /* stockage indisponible : le client ressaisira son numéro */
+      }
+      window.location.assign(`/track/${res.data.tracking_token}`);
+      return;
+    }
+    setResult({ reference: res.data.reference, total: res.data.total, token: res.data.tracking_token, lines });
     setStep("done");
   }
 
@@ -524,7 +578,7 @@ function CartDialog({
                 {t("Retour")}
               </Button>
               <Button size="lg" variant="primary" className="flex-1" loading={pending} onClick={submit}>
-                {t("Envoyer la commande")} · {f.money(total, store.currency)}
+                {activePlan && activePlan !== "on_delivery" ? t("Commander et payer {amount}", { amount: f.money(payNow, store.currency) }) : `${t("Envoyer la commande")} · ${f.money(total, store.currency)}`}
               </Button>
             </div>
           ) : (
@@ -629,16 +683,62 @@ function CartDialog({
                 </div>
               </>
             ) : null}
-            <Field label={t("Paiement")} htmlFor="co-pay">
-              <NativeSelect id="co-pay" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-                {methods.map((m) => (
-                  <option key={m.method} value={m.method}>
-                    {t(m.label)}
-                  </option>
+            {activePlan ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1.5 text-[13px] font-medium text-ink-2">{t("Paiement")}</legend>
+                {plans.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPlan(p)}
+                    className={cn("rounded-md border px-3 py-2.5 text-left text-[13px]", activePlan === p ? "border-ink shadow-[inset_0_0_0_1px_var(--color-ink)]" : "border-line-strong")}
+                  >
+                    <span className="block font-medium">
+                      {p === "full"
+                        ? t("Payer maintenant · {amount}", { amount: f.money(total, store.currency) })
+                        : p === "deposit"
+                          ? t("Payer un acompte de {n} % · {amount}", { n: store.deposit_percent ?? 0, amount: f.money(deposit, store.currency) })
+                          : t("Payer à la livraison")}
+                    </span>
+                    <span className="text-xs text-ink-3">
+                      {p === "full"
+                        ? t("Orange Money ou MTN MoMo, depuis votre téléphone. Commande confirmée tout de suite.")
+                        : p === "deposit"
+                          ? t("Le reste ({amount}) se paie à la livraison.", { amount: f.money(Math.max(total - deposit, 0), store.currency) })
+                          : t("Le livreur encaisse le montant à la remise du colis.")}
+                    </span>
+                  </button>
                 ))}
-              </NativeSelect>
-            </Field>
-            <p className="-mt-2 text-xs text-ink-3">{t(methods.find((m) => m.method === method)?.description ?? "")}</p>
+                {codBlocked ? <p className="text-xs text-ink-3">{t("Votre panier contient une précommande : elle se paie à la commande.")}</p> : null}
+                {activePlan !== "on_delivery" ? (
+                  <div className="mt-1 grid grid-cols-2 gap-2">
+                    {onlineMethods.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setOperator(m)}
+                        className={cn("h-10 rounded-md border text-[13px] font-medium", operator === m ? "border-ink bg-ink text-white" : "border-line-strong")}
+                      >
+                        {m === "mtn_momo" ? "MTN MoMo" : "Orange Money"}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </fieldset>
+            ) : (
+              <>
+                <Field label={t("Paiement")} htmlFor="co-pay">
+                  <NativeSelect id="co-pay" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                    {methods.map((m) => (
+                      <option key={m.method} value={m.method}>
+                        {t(m.label)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                <p className="-mt-2 text-xs text-ink-3">{t(methods.find((m) => m.method === method)?.description ?? "")}</p>
+              </>
+            )}
             <Field label={t("Précisions")} htmlFor="co-instr" optional>
               <Textarea id="co-instr" rows={2} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} />
             </Field>
@@ -655,6 +755,12 @@ function CartDialog({
                 <dt>{t("Total")}</dt>
                 <dd className="tabular">{f.money(total, store.currency)}</dd>
               </div>
+              {activePlan === "deposit" ? (
+                <div className="flex justify-between text-ink-2">
+                  <dt>{t("À payer maintenant")}</dt>
+                  <dd className="tabular font-medium">{f.money(payNow, store.currency)}</dd>
+                </div>
+              ) : null}
             </dl>
           </div>
         ) : result ? (
@@ -664,6 +770,11 @@ function CartDialog({
             <p className="text-[13.5px] text-ink-2">
               {t("{store} va confirmer votre commande. Total :", { store: store.name })} <span className="font-medium tabular">{f.money(result.total, store.currency)}</span>.
             </p>
+            {result.token ? (
+              <Button asChild variant="primary">
+                <a href={`/track/${result.token}`}>{t("Suivre ma commande")}</a>
+              </Button>
+            ) : null}
             {contact ? (
               <>
                 <p className="text-[13px] text-ink-3">{t("Pour accélérer la confirmation, envoyez le récapitulatif à la boutique sur WhatsApp :")}</p>

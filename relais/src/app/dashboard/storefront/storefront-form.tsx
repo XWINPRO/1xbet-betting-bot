@@ -40,9 +40,12 @@ export type StorefrontValue = {
   default_delivery_fee: string;
   accepted_payment_methods: PaymentMethod[];
   is_published: boolean;
+  deposit_percent: string;
+  preorder_requires_payment: boolean;
+  payment_window_minutes: string;
 };
 
-export function StorefrontForm({ storeId, initial, siteUrl }: { storeId: string; initial: StorefrontValue; siteUrl: string }) {
+export function StorefrontForm({ storeId, initial, siteUrl, onlinePayments }: { storeId: string; initial: StorefrontValue; siteUrl: string; onlinePayments: boolean }) {
   const { t, locale } = useI18n();
   const dayName = (day: number) => new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)));
   const router = useRouter();
@@ -55,7 +58,12 @@ export function StorefrontForm({ storeId, initial, siteUrl }: { storeId: string;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
-    const res = await updateStoreSettingsAction({ ...v, default_delivery_fee: Number(v.default_delivery_fee) || 0 });
+    const res = await updateStoreSettingsAction({
+      ...v,
+      default_delivery_fee: Number(v.default_delivery_fee) || 0,
+      deposit_percent: v.deposit_percent === "" ? null : Number(v.deposit_percent),
+      payment_window_minutes: Number(v.payment_window_minutes) || 15,
+    });
     setPending(false);
     if (!res.ok) {
       setErrors(res.fieldErrors ?? {});
@@ -177,7 +185,29 @@ export function StorefrontForm({ storeId, initial, siteUrl }: { storeId: string;
             </div>
             {errors.accepted_payment_methods ? <p className="mt-1.5 text-xs text-danger-ink">{errors.accepted_payment_methods}</p> : null}
           </fieldset>
-          <Notice tone="neutral">{t("Aucun paiement mobile n'est débité automatiquement : vous confirmez la réception dans la fiche commande.")}</Notice>
+          {onlinePayments ? (
+            <Notice tone="success">{t("Paiement en ligne actif : avec Orange Money ou MTN MoMo coché, le client paie lui-même depuis son téléphone et la commande se confirme toute seule.")}</Notice>
+          ) : (
+            <Notice tone="neutral">{t("Aucun paiement mobile n'est débité automatiquement : vous confirmez la réception dans la fiche commande.")}</Notice>
+          )}
+        </FormSection>
+
+        <FormSection title={t("Précommande et acompte")} description={t("Pour les articles commandés à l'étranger : le client réserve en payant tout ou une partie, le reste à la livraison.")}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("Acompte proposé")} htmlFor="s-deposit" optional error={errors.deposit_percent} hint={t("Vide = pas d'acompte. Calculé sur les articles, hors livraison.")}>
+              <InputGroup id="s-deposit" type="number" min={5} max={100} step={5} suffix="%" value={v.deposit_percent} onChange={(e) => set("deposit_percent", e.target.value)} />
+            </Field>
+            <Field label={t("Délai pour payer")} htmlFor="s-window" error={errors.payment_window_minutes} hint={t("Le stock est réservé pendant ce temps, puis libéré.")}>
+              <InputGroup id="s-window" type="number" min={5} max={60} suffix="min" value={v.payment_window_minutes} onChange={(e) => set("payment_window_minutes", e.target.value)} />
+            </Field>
+          </div>
+          <ToggleRow
+            id="preorder-pay"
+            title={t("Précommande payée d'avance")}
+            description={t("Une précommande ne peut pas être payée à la livraison (acompte ou totalité exigés).")}
+            checked={v.preorder_requires_payment}
+            onCheckedChange={(c) => set("preorder_requires_payment", c)}
+          />
         </FormSection>
       </Panel>
 

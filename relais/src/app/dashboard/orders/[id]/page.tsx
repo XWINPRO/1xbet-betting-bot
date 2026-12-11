@@ -131,6 +131,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     deliveryAddress: order.delivery_mode === "delivery" ? order.delivery_address : null,
   });
 
+  const trackingUrl = `${site}/track/${order.tracking_token}`;
+  const trackingText = waMessages(i18n).orderTracking({
+    storeName: storeRes.data?.name ?? ctx.store.name,
+    customerName: order.customer_name,
+    reference: order.reference,
+    url: trackingUrl,
+  });
+
   return (
     <PageContainer>
       <RealtimeRefresher channel={`order-${id}`} tables={["orders", "delivery_jobs"]} filter={`id=eq.${id}`} />
@@ -142,12 +150,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <>
             <StatusBadge map={ORDER_STATUS} value={order.status} />
             <Tag>{t(ORDER_SOURCE[order.source])}</Tag>
+            {order.payment_plan === "deposit" ? <Tag>{t("Acompte {amount}", { amount: f.money(order.deposit_amount, order.currency) })}</Tag> : null}
+            {order.payment_plan === "full" ? <Tag>{t("Paiement en ligne")}</Tag> : null}
           </>
         }
         description={`${t("Créée le {date}", { date: f.dateTime(order.created_at) })}${order.delivery_mode === "pickup" ? ` · ${t("retrait en boutique")}` : ""}`}
         actions={
           <>
             <WhatsAppButton href={whatsappUrl(order.customer_phone, confirmationText)} label={t("Confirmer par WhatsApp")} />
+            <WhatsAppButton href={whatsappUrl(order.customer_phone, trackingText)} label={t("Envoyer le lien de suivi")} />
             <OrderStatusActions orderId={order.id} status={order.status} canEdit={canEdit} hasActiveJob={hasActiveJob} deliveryMode={order.delivery_mode as "delivery" | "pickup"} />
           </>
         }

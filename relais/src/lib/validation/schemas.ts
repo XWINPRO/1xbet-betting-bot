@@ -72,6 +72,14 @@ export const storeSettingsSchema = z.object({
     .array(z.enum(["cash_on_delivery", "manual", "orange_money", "mtn_momo", "other"]))
     .min(1, msg("Choisissez au moins un moyen de paiement")),
   is_published: z.boolean(),
+  deposit_percent: z
+    .union([z.number(), z.string()])
+    .nullable()
+    .optional()
+    .transform((v) => (v === "" || v === null || v === undefined ? null : Math.trunc(Number(v))))
+    .refine((v) => v === null || (Number.isFinite(v) && v >= 5 && v <= 100), msg("Acompte entre 5 et 100 %")),
+  preorder_requires_payment: z.boolean().default(true),
+  payment_window_minutes: z.coerce.number().int().min(5, msg("Entre 5 et 60 minutes")).max(60, msg("Entre 5 et 60 minutes")).default(15),
 });
 
 export const storeOperationsSchema = z.object({
@@ -113,6 +121,12 @@ export const productSchema = z
     status: z.enum(["active", "inactive", "archived"]),
     images: z.array(z.string().min(1)).max(8),
     variants: z.array(variantSchema).max(30),
+    sale_mode: z.enum(["in_stock", "preorder"]).default("in_stock"),
+    preorder_eta: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)),
   })
   .superRefine((d, ctx) => {
     if (d.promo_price !== null && (!Number.isFinite(d.promo_price) || d.promo_price < 0 || d.promo_price >= d.price)) {

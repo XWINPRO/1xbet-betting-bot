@@ -4,8 +4,8 @@ import { useI18n } from "@/i18n/client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
-import { createCategoryAction, deleteProductAction, saveProductAction } from "@/lib/actions/products";
+import { Copy, MessageCircle, PackageCheck, Plus, Trash2 } from "lucide-react";
+import { createCategoryAction, deleteProductAction, markPreorderArrivedAction, saveProductAction } from "@/lib/actions/products";
 import { ImageListUploader } from "@/components/ui/image-uploader";
 import { Field, FormSection } from "@/components/ui/field";
 import { Input, InputGroup, NativeSelect, Textarea } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Panel } from "@/components/ui/panel";
 import { Notice } from "@/components/ui/page";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { whatsappShareUrl, waMessages } from "@/lib/whatsapp";
 import type { ProductStatus, ProductVariant } from "@/types/domain";
 
 export type ProductFormValue = {
@@ -28,20 +29,27 @@ export type ProductFormValue = {
   status: ProductStatus;
   images: string[];
   variants: ProductVariant[];
+  sale_mode: "in_stock" | "preorder";
+  preorder_eta: string;
 };
+
+export type ProductShare = { url: string; published: boolean; storeName: string; currency: string };
 
 export function ProductForm({
   storeId,
   productId,
   initial,
   categories: initialCategories,
+  share,
 }: {
   storeId: string;
   productId: string | null;
   initial: ProductFormValue;
   categories: { id: string; name: string }[];
+  share?: ProductShare;
 }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const router = useRouter();
   const [v, setV] = React.useState(initial);
   const [categories, setCategories] = React.useState(initialCategories);
@@ -50,6 +58,19 @@ export function ProductForm({
   const [formError, setFormError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [arrivedOpen, setArrivedOpen] = React.useState(false);
+  const [arrivedNote, setArrivedNote] = React.useState("");
+  const [arrivedPending, setArrivedPending] = React.useState(false);
+  const groupPost = share
+    ? waMessages(i18n).groupPost({
+        productName: initial.name,
+        price: Number(initial.promo_price || initial.price) || 0,
+        currency: share.currency,
+        url: share.url,
+        stock: initial.track_stock && initial.stock !== "" ? Number(initial.stock) : null,
+        preorderEta: initial.sale_mode === "preorder" ? initial.preorder_eta || null : null,
+      })
+    : "";
 
   const set = <K extends keyof ProductFormValue>(k: K, value: ProductFormValue[K]) => setV((prev) => ({ ...prev, [k]: value }));
 
@@ -72,6 +93,7 @@ export function ProductForm({
       promo_price: v.promo_price,
       stock: v.stock,
       category_id: v.category_id || null,
+      preorder_eta: v.sale_mode === "preorder" ? v.preorder_eta || null : null,
     });
     setPending(false);
     if (!res.ok) {
@@ -176,6 +198,30 @@ export function ProductForm({
           </Button>
         </FormSection>
 
+        <FormSection title={t("Disponibilité")} description={t("Un article en précommande se paie d'avance (en totalité ou par acompte) et attend l'arrivée du lot.")}>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(["in_stock", "preorder"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => set("sale_mode", mode)}
+                className={
+                  "rounded-md border px-3 py-2.5 text-left text-[13px] " +
+                  (v.sale_mode === mode ? "border-ink shadow-[inset_0_0_0_1px_var(--color-ink)]" : "border-line-strong")
+                }
+              >
+                <span className="block font-medium">{mode === "in_stock" ? t("Disponible maintenant") : t("Précommande")}</span>
+                <span className="text-xs text-ink-3">{mode === "in_stock" ? t("Livré dès la commande confirmée.") : t("Commandé à l'étranger, livré à l'arrivée du lot.")}</span>
+              </button>
+            ))}
+          </div>
+          {v.sale_mode === "preorder" ? (
+            <Field label={t("Arrivée prévue")} htmlFor="p-eta" optional hint={t("Affichée au client sur la boutique et sur son suivi.")} className="sm:max-w-[220px]">
+              <Input id="p-eta" type="date" value={v.preorder_eta} onChange={(e) => set("preorder_eta", e.target.value)} />
+            </Field>
+          ) : null}
+        </FormSection>
+
         <FormSection title={t("Stock")} description={t("Activez le suivi pour décompter automatiquement les ventes.")}>
           <label className="flex items-center gap-3 text-[13.5px]">
             <Switch checked={v.track_stock} onCheckedChange={(c) => set("track_stock", c)} />
@@ -205,12 +251,85 @@ export function ProductForm({
             {t("Enregistrer")}
           </Button>
         </Panel>
+        {productId && share ? (
+          <Panel className="flex flex-col gap-3 p-5">
+            <div>
+              <p className="text-[13.5px] font-semibold">{t("Lien à partager")}</p>
+              <p className="mt-0.5 text-xs text-ink-3">{t("Collez-le dans votre groupe WhatsApp : le client commande et paie seul.")}</p>
+            </div>
+            {share.published ? (
+              <>
+                <p className="truncate rounded-sm bg-subtle px-2 py-1.5 font-mono text-[12.5px]">{share.url}</p>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(groupPost);
+                      toast.success(t("Message copié : collez-le dans votre groupe."));
+                    } catch {
+                      toast.error(t("Copie impossible sur cet appareil."));
+                    }
+                  }}
+                >
+                  <Copy /> {t("Copier pour mon groupe")}
+                </Button>
+                <Button asChild variant="whatsapp">
+                  <a href={whatsappShareUrl(groupPost)} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle /> {t("Partager sur WhatsApp")}
+                  </a>
+                </Button>
+              </>
+            ) : (
+              <Notice tone="neutral">{t("Publiez la boutique et mettez l'article en vente pour obtenir son lien.")}</Notice>
+            )}
+            {initial.sale_mode === "preorder" ? (
+              <Button type="button" variant="secondary" onClick={() => setArrivedOpen(true)}>
+                <PackageCheck /> {t("Lot arrivé")}
+              </Button>
+            ) : null}
+          </Panel>
+        ) : null}
         {productId ? (
           <Button type="button" variant="danger-ghost" onClick={() => setDeleteOpen(true)}>
             <Trash2 /> {t("Supprimer le produit")}
           </Button>
         ) : null}
       </aside>
+
+      <Dialog open={arrivedOpen} onOpenChange={setArrivedOpen}>
+        <DialogContent
+          size="sm"
+          title={t("Le lot est arrivé ?")}
+          description={t("Toutes les précommandes payées de cet article passent en « Confirmée ». Chaque client le voit sur son lien de suivi.")}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setArrivedOpen(false)}>
+                {t("Annuler")}
+              </Button>
+              <Button
+                variant="primary"
+                loading={arrivedPending}
+                onClick={async () => {
+                  setArrivedPending(true);
+                  const res = await markPreorderArrivedAction(productId!, arrivedNote);
+                  setArrivedPending(false);
+                  if (!res.ok) return toast.error(t(res.error));
+                  toast.success(t(res.message ?? "Enregistré."));
+                  setArrivedOpen(false);
+                  router.refresh();
+                }}
+              >
+                {t("Confirmer l'arrivée")}
+              </Button>
+            </>
+          }
+        >
+          <Field label={t("Message aux clients")} htmlFor="arrived-note" optional>
+            <Textarea id="arrived-note" rows={2} value={arrivedNote} onChange={(e) => setArrivedNote(e.target.value)} placeholder={t("Ex. Votre colis est arrivé à Yaoundé, livraison dès demain.")} />
+          </Field>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent

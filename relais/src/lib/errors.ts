@@ -74,6 +74,18 @@ const MESSAGES: Record<string, string> = {
   invalid_payment_reference: msg("Indiquez la référence de la transaction (4 à 60 caractères)."),
   subscription_pending_exists: msg("Une demande d'abonnement est déjà en attente de vérification."),
   invalid_plan_value: msg("Valeurs du plan invalides."),
+  // Vente par lien, précommande, paiement en ligne
+  invalid_payment_plan: msg("Mode de paiement invalide."),
+  payment_plan_method_mismatch: msg("Ce mode de paiement ne correspond pas au moyen choisi."),
+  deposit_not_offered: msg("Cette boutique ne propose pas d'acompte."),
+  preorder_requires_payment: msg("Une précommande se paie maintenant (en totalité ou par acompte), pas à la livraison."),
+  too_many_pending_payments: msg("Vous avez déjà plusieurs commandes en attente de paiement. Payez-les ou attendez leur annulation."),
+  nothing_to_pay: msg("Il n'y a rien à payer pour cette commande."),
+  payment_window_expired: msg("Le délai de paiement est dépassé : la commande a été annulée. Recommandez depuis la boutique."),
+  invalid_method: msg("Choisissez Orange Money ou MTN MoMo."),
+  invalid_provider: msg("Paiement en ligne indisponible."),
+  amount_mismatch: msg("Le montant reçu ne correspond pas au montant attendu."),
+  order_not_ready: msg("Cette commande n'est pas encore prête à être livrée (paiement ou arrivage en attente)."),
   // Auth
   "Invalid login credentials": msg("Adresse e-mail ou mot de passe incorrect."),
   "Email not confirmed": msg("Confirmez votre adresse e-mail avant de vous connecter (lien reçu par e-mail)."),

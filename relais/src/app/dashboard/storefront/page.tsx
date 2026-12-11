@@ -1,6 +1,7 @@
 import { getI18n } from "@/i18n/server";
 import type { Metadata } from "next";
 import { requireStoreOwner, getSiteUrl } from "@/lib/auth";
+import { onlinePaymentsEnabled } from "@/lib/server-env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { StorefrontForm } from "./storefront-form";
@@ -26,6 +27,7 @@ export default async function StorefrontPage() {
       <StorefrontForm
         storeId={ctx.storeId}
         siteUrl={site}
+        onlinePayments={onlinePaymentsEnabled}
         initial={{
           name: s.name,
           slug: s.slug,
@@ -45,6 +47,9 @@ export default async function StorefrontPage() {
           default_delivery_fee: String(Number(s.default_delivery_fee)),
           accepted_payment_methods: s.accepted_payment_methods,
           is_published: s.is_published,
+          deposit_percent: s.deposit_percent === null ? "" : String(s.deposit_percent),
+          preorder_requires_payment: s.preorder_requires_payment,
+          payment_window_minutes: String(s.payment_window_minutes),
         }}
       />
     </PageContainer>

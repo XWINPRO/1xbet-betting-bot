@@ -40,19 +40,28 @@ export async function placeStorefrontOrderAction(
     items: { product_id: string; variant_id?: string | null; quantity: number }[];
     delivery_mode: "delivery" | "pickup";
     payment_method: string;
+    payment_plan?: "on_delivery" | "full" | "deposit";
     instructions?: string;
   },
-): Promise<ActionResult<{ reference: string; total: number; currency: string }>> {
+): Promise<ActionResult<{ reference: string; total: number; currency: string; tracking_token: string | null; amount_due_now: number; payment_plan: string }>> {
   const phone = normalizePhone(input.customer.phone);
   if (!phone) return fail(msg("Numéro de téléphone invalide."), { phone: msg("Numéro invalide") });
   if (input.customer.name.trim().length < 2) return fail(msg("Indiquez votre nom."), { name: msg("Nom requis") });
   if (input.delivery_mode === "delivery" && (input.customer.address ?? "").trim().length < 3) return fail(msg("Indiquez l'adresse de livraison."), { address: msg("Adresse requise") });
+  if (input.payment_plan && !["on_delivery", "full", "deposit"].includes(input.payment_plan)) return fail(msg("Mode de paiement invalide."));
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("place_storefront_order", {
     p_store_slug: slug,
     p_payload: { ...input, customer: { ...input.customer, phone } },
   });
   if (error || !data) return fail(toUserMessage(error));
-  const res = data as { reference: string; total: number; currency: string };
-  return ok({ reference: res.reference, total: Number(res.total), currency: res.currency });
+  const res = data as { reference: string; total: number; currency: string; tracking_token?: string; amount_due_now?: number; payment_plan?: string };
+  return ok({
+    reference: res.reference,
+    total: Number(res.total),
+    currency: res.currency,
+    tracking_token: res.tracking_token ?? null,
+    amount_due_now: Number(res.amount_due_now ?? 0),
+    payment_plan: res.payment_plan ?? "on_delivery",
+  });
 }

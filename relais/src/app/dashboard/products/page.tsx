@@ -43,7 +43,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
   let query = supabase
     .from("products")
-    .select("id, name, price, promo_price, status, track_stock, stock, images, sku, category_id, product_categories(name), variants", { count: "exact" })
+    .select("id, name, price, promo_price, status, track_stock, stock, images, sku, category_id, product_categories(name), variants, share_code, sale_mode, preorder_eta", { count: "exact" })
     .eq("store_id", ctx.storeId)
     .order("updated_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -61,7 +61,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   ]);
   if (error) throw error;
   const site = await getSiteUrl();
-  const shopBase = ctx.store.is_published ? `${site}/shop/${ctx.store.slug}` : null;
+  const linkBase = ctx.store.is_published ? `${site}/p/` : null;
   const hasAny = (allForCounts?.length ?? 0) > 0;
 
   const href = (patch: Record<string, string | null>) => {
@@ -141,7 +141,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <tbody>
                   {products.map((p) => {
                     const img = publicAssetUrl(p.images?.[0]);
-                    const shareUrl = shopBase && p.status === "active" ? `${shopBase}?p=${p.id}` : null;
+                    const shareUrl = linkBase && p.status === "active" ? `${linkBase}${p.share_code}` : null;
                     const variantsCount = Array.isArray(p.variants) ? p.variants.length : 0;
                     return (
                       <TR key={p.id}>
@@ -163,6 +163,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                                 {p.sku ? `SKU ${p.sku}` : ""}
                                 {p.sku && variantsCount ? " · " : ""}
                                 {variantsCount ? `${variantsCount} variante(s)` : ""}
+                                {p.sale_mode === "preorder" ? <span className="ml-1 rounded-xs bg-warning-soft px-1 py-px text-[11px] font-medium text-warning-ink">{t("Précommande")}</span> : null}
                               </span>
                             </div>
                           </div>
@@ -193,7 +194,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                             status={p.status}
                             canManage={canManage}
                             shareUrl={shareUrl}
-                            shareText={shareUrl ? waMessages(i18n).productShare({ storeName: ctx.store.name, productName: p.name, price: p.promo_price ?? p.price, currency: ctx.store.currency, url: shareUrl }) : ""}
+                            shareText={
+                              shareUrl
+                                ? waMessages(i18n).groupPost({
+                                    productName: p.name,
+                                    price: p.promo_price ?? p.price,
+                                    currency: ctx.store.currency,
+                                    url: shareUrl,
+                                    stock: p.track_stock ? p.stock : null,
+                                    preorderEta: p.sale_mode === "preorder" ? p.preorder_eta : null,
+                                  })
+                                : ""
+                            }
                           />
                         </TD>
                       </TR>

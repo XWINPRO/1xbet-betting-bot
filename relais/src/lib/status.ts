@@ -17,8 +17,10 @@ export type Tone = "neutral" | "accent" | "success" | "warning" | "danger" | "mu
 type Meta = { label: string; tone: Tone };
 
 export const ORDER_STATUS: Record<OrderStatus, Meta> = {
+  awaiting_payment: { label: msg("En attente de paiement"), tone: "muted" },
   new: { label: msg("Nouvelle"), tone: "accent" },
   confirmed: { label: msg("Confirmée"), tone: "neutral" },
+  awaiting_arrival: { label: msg("En attente d'arrivage"), tone: "warning" },
   preparing: { label: msg("En préparation"), tone: "warning" },
   ready_for_pickup: { label: msg("Prête à être récupérée"), tone: "warning" },
   handed_to_courier: { label: msg("Remise au livreur"), tone: "accent" },
@@ -29,8 +31,10 @@ export const ORDER_STATUS: Record<OrderStatus, Meta> = {
 };
 
 export const ORDER_STATUS_ORDER: OrderStatus[] = [
+  "awaiting_payment",
   "new",
   "confirmed",
+  "awaiting_arrival",
   "preparing",
   "ready_for_pickup",
   "handed_to_courier",
@@ -42,8 +46,10 @@ export const ORDER_STATUS_ORDER: OrderStatus[] = [
 
 /** Miroir de public.order_transition_allowed() (la base reste l'autorité). */
 export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  new: ["confirmed", "preparing", "ready_for_pickup", "cancelled", "delivered"],
-  confirmed: ["preparing", "ready_for_pickup", "cancelled", "delivered"],
+  awaiting_payment: ["new", "confirmed", "awaiting_arrival", "cancelled"],
+  new: ["confirmed", "awaiting_arrival", "preparing", "ready_for_pickup", "cancelled", "delivered"],
+  confirmed: ["awaiting_arrival", "preparing", "ready_for_pickup", "cancelled", "delivered"],
+  awaiting_arrival: ["confirmed", "preparing", "ready_for_pickup", "cancelled"],
   preparing: ["ready_for_pickup", "cancelled", "delivered"],
   ready_for_pickup: ["preparing", "handed_to_courier", "cancelled", "delivered"],
   handed_to_courier: ["in_transit", "delivered", "delivery_failed"],
@@ -54,7 +60,9 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 export const ORDER_ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
+  new: msg("Accepter sans paiement en ligne"),
   confirmed: msg("Confirmer"),
+  awaiting_arrival: msg("Mettre en attente d'arrivage"),
   preparing: msg("Passer en préparation"),
   ready_for_pickup: msg("Marquer prête"),
   handed_to_courier: msg("Remise au livreur"),
@@ -99,6 +107,7 @@ export const TRACKING_STEPS: { status: JobStatus; label: string; at: keyof impor
 export const PAYMENT_STATUS: Record<PaymentStatus, Meta> = {
   unpaid: { label: msg("Non payé"), tone: "warning" },
   pending: { label: msg("À confirmer"), tone: "warning" },
+  partial: { label: msg("Acompte payé"), tone: "accent" },
   paid: { label: msg("Payé"), tone: "success" },
   refunded: { label: msg("Remboursé"), tone: "muted" },
 };

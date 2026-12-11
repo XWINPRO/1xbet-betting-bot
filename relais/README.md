@@ -165,6 +165,10 @@ Migrations dans `supabase/migrations/` (appliquées dans cet ordre) :
 | `…600_fix_store_visibility.sql` | Correctif : lecture publique des boutiques |
 | `…700_default_pricing.sql` | Grille tarifaire de départ (supprimée par la migration suivante) |
 | `20261125…100_plans_subscriptions.sql` | Plans et abonnements, limites par plan, confidentialité des positions selon le plan, retrait des livreurs réseau et des livraisons ponctuelles |
+| `20261211…100_order_statuses.sql` | Statuts `awaiting_payment`, `awaiting_arrival` et paiement `partial` |
+| `20261211…200_link_sales.sql` | Lien court par article, précommande, acompte, réservation du stock, suivi client dès la commande |
+| `20261211…300_online_payments.sql` | Fonctions `server_*` du paiement en ligne (secret serveur), référence Notch Pay |
+| `20261211…400_seller_settings.sql` | Réglages acompte/délai modifiables par le propriétaire, précommande sans passerelle |
 
 Tables principales : `profiles`, `organizations`, `stores`, `store_members`, `products`,
 `product_categories`, `customers`, `orders`, `order_items`, `order_events`, `couriers`,
@@ -287,12 +291,31 @@ modèles de messages sont approuvés par Meta.
 ## Paiements
 
 Disponible : paiement à la livraison (le livreur déclare l'encaissement, la boutique confirme la
-remise), Orange Money / MTN MoMo / virement **confirmés manuellement**, historique des
-transactions, état payé/non payé recalculé à partir des transactions confirmées.
+remise), Orange Money / MTN MoMo / virement confirmés manuellement, historique des transactions,
+état payé / acompte payé / non payé recalculé à partir des transactions confirmées.
 
-Aucun prestataire n'est connecté et **aucune transaction n'est simulée**. Pour brancher un
-prestataire Mobile Money, implémenter l'interface `PaymentGateway` de `src/lib/payments/` (les clés
-API seront à fournir par vous).
+### Vente par lien et paiement en ligne (Notch Pay)
+
+- **Lien court par article** : `/p/CODE` (code de 7 caractères généré en base, jamais modifié)
+  ouvre la fiche de l'article dans la boutique, avec l'aperçu WhatsApp (photo, prix). Le bouton
+  « Copier pour mon groupe » produit le message prêt à coller.
+- **Précommande** : un article peut être « Disponible » ou « Précommande » avec une date d'arrivée.
+  Une précommande se paie d'avance (totalité ou acompte) ; le bouton « Lot arrivé » confirme d'un
+  coup toutes les précommandes payées de l'article.
+- **Acompte** : pourcentage réglé par la boutique (Boutique en ligne › Précommande et acompte),
+  calculé sur les articles, arrondi à la centaine supérieure. Le livreur encaisse le reste.
+- **Paiement en ligne** : la commande passe en `awaiting_payment`, le stock est réservé pendant le
+  délai choisi (15 min par défaut), puis libéré automatiquement (pg_cron, chaque minute) si rien
+  n'est payé. La page `/track/<jeton>` envoie la demande Mobile Money sur le téléphone du client,
+  suit le paiement et affiche ensuite toutes les étapes jusqu'à la livraison.
+- **Sécurité** : un paiement n'est confirmé qu'après relecture de son état chez Notch Pay
+  (`GET /payments/{ref}`). Le serveur n'utilise pas la clé `service_role` : les fonctions
+  `server_*` exigent `PAYMENTS_SERVER_SECRET`, dont seule l'empreinte est en base.
+
+Variables (Vercel › Settings › Environment Variables) : `NOTCHPAY_PUBLIC_KEY` (obligatoire pour
+activer le paiement en ligne), `NOTCHPAY_WEBHOOK_HASH` (recommandé), `PAYMENTS_SERVER_SECRET`.
+Webhook à déclarer dans Notch Pay : `https://votre-domaine/api/payments/notchpay`
+(événements `payment.*`). Sans webhook, la page de suivi vérifie elle-même le paiement.
 
 ## Cartographie
 

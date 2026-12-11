@@ -16,6 +16,7 @@ import type { OrderStatus } from "@/types/domain";
 
 const PRIMARY_NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
   new: "confirmed",
+  awaiting_arrival: "confirmed",
   confirmed: "preparing",
   preparing: "ready_for_pickup",
   delivery_failed: "ready_for_pickup",
@@ -68,7 +69,11 @@ export function OrderStatusActions({
     <>
       {primary ? (
         <Button variant="primary" loading={pending === primary} onClick={() => run(primary)}>
-          {deliveryMode === "pickup" && primary === "delivered" ? t("Marquer retirée") : t(ORDER_ACTION_LABEL[primary] ?? primary)}
+          {deliveryMode === "pickup" && primary === "delivered"
+            ? t("Marquer retirée")
+            : status === "awaiting_arrival" && primary === "confirmed"
+              ? t("Lot arrivé")
+              : t(ORDER_ACTION_LABEL[primary] ?? primary)}
         </Button>
       ) : null}
       {others.length || canCancel ? (

@@ -80,3 +80,30 @@ export type PlanInfo = {
 };
 
 export type PaymentDetails = { payee_name: string | null; orange_money: string | null; mtn_momo: string | null };
+
+/** Réponse de get_order_tracking() — suivi client d'une commande, dès sa création. */
+export type OrderTrackingPayload = {
+  reference: string;
+  status: OrderStatus;
+  created_at: string;
+  customer_first_name: string;
+  store: { name: string | null; slug: string | null; logo_path: string | null; whatsapp: string | null };
+  items: { name: string; variant: string | null; quantity: number; unit_price: number; preorder: boolean }[];
+  preorder_eta: string | null;
+  delivery_mode: "delivery" | "pickup";
+  currency: string;
+  payment: {
+    plan: "on_delivery" | "full" | "deposit";
+    status: PaymentStatus;
+    method: PaymentMethod;
+    total: number;
+    paid: number;
+    remaining: number;
+    deposit_amount: number;
+    due_at: string | null;
+  };
+  delivery: TrackingPayload | null;
+  delivery_token: string | null;
+  events: { type: string; status: OrderStatus | null; payment_status: PaymentStatus | null; at: string }[];
+  server_time: string;
+};
