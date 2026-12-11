@@ -134,6 +134,17 @@ export const sales: Record<string, string> = {
   "Ce lien a déjà servi ou a expiré. Demandez-en un nouveau : seul le dernier lien reçu fonctionne.":
     "This link has already been used or has expired. Request a new one: only the latest link works.",
   "Recevoir un nouveau lien": "Get a new link",
+  // Confirmation de l'adresse e-mail
+  "Ce lien de confirmation a déjà servi ou a expiré. Connectez-vous : si votre adresse n'est pas encore confirmée, vous pourrez recevoir un nouveau lien.":
+    "This confirmation link has already been used or has expired. Sign in: if your address isn't confirmed yet, you'll be able to get a new link.",
+  "Adresse confirmée. Ouverture de votre compte…": "Address confirmed. Opening your account…",
+  "Un nouveau lien de confirmation a été envoyé à {email}. Pensez à regarder dans les courriers indésirables (spam).":
+    "A new confirmation link has been sent to {email}. Remember to check your junk (spam) folder.",
+  "Envoi…": "Sending…",
+  "Renvoyer l'e-mail de confirmation": "Resend the confirmation email",
+  "Trop de demandes. Patientez une minute avant de redemander un lien.": "Too many requests. Wait a minute before asking for another link.",
+  "Rien reçu ? Regardez dans les courriers indésirables (spam), ou essayez de vous connecter : un nouveau lien vous sera proposé.":
+    "Nothing received? Check your junk (spam) folder, or try signing in: you'll be offered a new link.",
   // Lien du catalogue
   "Nos articles disponibles :": "Our available items:",
   "précommande": "pre-order",

@@ -24,6 +24,9 @@ export function SignupForm({ next }: { next?: string }) {
         <p className="text-[13.5px] text-ink-3">
           {t("Un lien de confirmation a été envoyé à {email}. Ouvrez-le pour activer votre compte.", { email: state.data.email })}
         </p>
+        <p className="text-[13px] text-ink-4">
+          {t("Rien reçu ? Regardez dans les courriers indésirables (spam), ou essayez de vous connecter : un nouveau lien vous sera proposé.")}
+        </p>
       </div>
     );
   }
