@@ -1,4 +1,23 @@
 import "server-only";
+import { createHash, createHmac } from "node:crypto";
+
+const notchpayPublicKey = (process.env.NOTCHPAY_PUBLIC_KEY ?? "").trim();
+
+/**
+ * Secret partagé avec la base pour les fonctions de paiement server_*.
+ * PAYMENTS_SERVER_SECRET s'il est défini ; sinon il est dérivé de la clé
+ * Notch Pay, qui n'est jamais envoyée au navigateur dans cette application.
+ * Son empreinte est enregistrée en base depuis l'administration
+ * (« Connecter le paiement en ligne ») : personne n'a à le manipuler.
+ */
+const paymentsServerSecret =
+  (process.env.PAYMENTS_SERVER_SECRET ?? "").trim() ||
+  (notchpayPublicKey ? createHmac("sha256", notchpayPublicKey).update("relais-payments-v1").digest("hex") : "");
+
+/** Empreinte SHA-256 du secret serveur (ce que la base conserve). */
+export function paymentsSecretHash() {
+  return paymentsServerSecret ? createHash("sha256").update(paymentsServerSecret, "utf8").digest("hex") : "";
+}
 
 /** Configuration réservée au serveur (jamais envoyée au navigateur). */
 export const serverEnv = {
@@ -8,11 +27,11 @@ export const serverEnv = {
   whatsappToken: process.env.WHATSAPP_CLOUD_API_TOKEN ?? "",
   whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? "",
   /** Notch Pay (Mobile Money) : clé publique pk_… (pk_test_… en mode test). */
-  notchpayPublicKey: (process.env.NOTCHPAY_PUBLIC_KEY ?? "").trim(),
+  notchpayPublicKey,
   /** Notch Pay : « Hash » du webhook, pour vérifier la signature x-notch-signature. */
   notchpayWebhookHash: (process.env.NOTCHPAY_WEBHOOK_HASH ?? "").trim(),
   /** Secret partagé avec la base pour les fonctions de paiement server_*. */
-  paymentsServerSecret: (process.env.PAYMENTS_SERVER_SECRET ?? "").trim(),
+  paymentsServerSecret,
 } as const;
 
 /** Paiement Mobile Money en ligne actif (clé Notch Pay + secret serveur présents). */

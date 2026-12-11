@@ -1825,6 +1825,10 @@ export type Database = {
         Args: { p_code: string; p_payload: Json }
         Returns: undefined
       }
+      admin_register_payments_secret: {
+        Args: { p_hash: string }
+        Returns: undefined
+      }
       admin_update_setting: {
         Args: { p_key: string; p_value: Json }
         Returns: undefined
@@ -2034,6 +2038,10 @@ export type Database = {
       server_get_online_payment: {
         Args: { p_any_reference: string; p_secret: string }
         Returns: Json
+      }
+      server_payments_ready: {
+        Args: { p_secret: string }
+        Returns: boolean
       }
       server_latest_online_payment: {
         Args: { p_secret: string; p_tracking_token: string }

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { mapServices } from "@/lib/server-env";
+import { mapServices, onlinePaymentsEnabled } from "@/lib/server-env";
+import { paymentsLinked } from "@/lib/payments/online";
+import { linkOnlinePaymentsAction } from "@/lib/actions/admin";
+import { ConfirmAction } from "@/components/admin/confirm-action";
 import { whatsappCloudStatus } from "@/lib/messaging";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Panel, PanelHeader, DescriptionList } from "@/components/ui/panel";
@@ -92,6 +95,7 @@ export default async function AdminSettingsPage() {
     groups.set(g, [...(groups.get(g) ?? []), s]);
   }
   const wa = whatsappCloudStatus();
+  const linked = await paymentsLinked();
 
   return (
     <PageContainer size="narrow">
@@ -140,10 +144,36 @@ export default async function AdminSettingsPage() {
                   label: t("WhatsApp Business API"),
                   value: wa.configured ? <Badge tone="success">{t("Configurée")}</Badge> : <Badge tone="neutral">{t("Non configurée — liens wa.me utilisés")}</Badge>,
                 },
-                { label: t("Paiement mobile (API)"), value: <Badge tone="neutral">{t("Aucun prestataire connecté")}</Badge> },
+                {
+                  label: t("Paiement Mobile Money en ligne (Notch Pay)"),
+                  value: !onlinePaymentsEnabled ? (
+                    <Badge tone="neutral">{t("Non configuré — ajoutez NOTCHPAY_PUBLIC_KEY dans Vercel")}</Badge>
+                  ) : linked ? (
+                    <Badge tone="success">{t("Connecté")}</Badge>
+                  ) : (
+                    <Badge tone="warning">{t("Clé présente, à connecter")}</Badge>
+                  ),
+                },
               ]}
             />
           </div>
+          {onlinePaymentsEnabled ? (
+            <div className="flex flex-col items-start gap-2 border-t border-line px-5 py-4">
+              <p className="text-[13px] text-ink-3">
+                {linked
+                  ? t("Le site et la base sont reliés : les paiements Orange Money et MTN MoMo se confirment seuls.")
+                  : t("Dernière étape : relier le site à la base pour que les paiements se confirment seuls. Aucun secret à saisir.")}
+              </p>
+              <ConfirmAction
+                label={linked ? t("Reconnecter le paiement en ligne") : t("Connecter le paiement en ligne")}
+                title={t("Connecter le paiement en ligne")}
+                description={t("Le serveur enregistre l'empreinte de sa clé interne dans la base. À refaire seulement si la clé Notch Pay change.")}
+                confirmLabel={t("Connecter")}
+                variant={linked ? "secondary" : "primary"}
+                action={linkOnlinePaymentsAction}
+              />
+            </div>
+          ) : null}
         </Panel>
       </div>
     </PageContainer>

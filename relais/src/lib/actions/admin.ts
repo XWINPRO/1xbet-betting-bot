@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { planSchema } from "@/lib/validation/schemas";
 import { fail, ok, toUserMessage, zodFieldErrors, type ActionResult } from "@/lib/errors";
 import type { ClaimStatus, TransactionStatus } from "@/types/domain";
+import { onlinePaymentsEnabled, paymentsSecretHash } from "@/lib/server-env";
 
 async function admin() {
   await requireAdmin();
@@ -114,6 +115,22 @@ export async function updateClaimAction(id: string, status: ClaimStatus, resolut
   if (error) return fail(toUserMessage(error));
   revalidatePath("/admin/claims");
   return ok(null, msg("Réclamation mise à jour."));
+}
+
+/**
+ * Relie ce serveur à la base pour le paiement en ligne : le serveur calcule
+ * l'empreinte de son propre secret et l'enregistre (réservé aux admins).
+ */
+export async function linkOnlinePaymentsAction(): Promise<ActionResult> {
+  const supabase = await admin();
+  if (!onlinePaymentsEnabled) {
+    return fail(msg("Ajoutez d'abord la clé NOTCHPAY_PUBLIC_KEY dans Vercel, puis redéployez le site."));
+  }
+  const { error } = await supabase.rpc("admin_register_payments_secret", { p_hash: paymentsSecretHash() });
+  if (error) return fail(toUserMessage(error));
+  revalidatePath("/admin/settings");
+  revalidatePath("/dashboard/storefront");
+  return ok(null, msg("Paiement en ligne connecté."));
 }
 
 export async function updateSettingAction(key: string, value: number | boolean | string): Promise<ActionResult> {

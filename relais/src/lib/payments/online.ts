@@ -24,6 +24,13 @@ function db() {
   });
 }
 
+/** La base reconnaît-elle le secret de ce serveur ? (voir « Connecter le paiement en ligne ») */
+export async function paymentsLinked(): Promise<boolean> {
+  if (!onlinePaymentsEnabled) return false;
+  const { data, error } = await db().rpc("server_payments_ready", { p_secret: serverEnv.paymentsServerSecret });
+  return !error && data === true;
+}
+
 type ServerPayment = {
   reference: string;
   external_reference: string | null;

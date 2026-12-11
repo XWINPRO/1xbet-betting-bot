@@ -156,6 +156,22 @@ export const admin: Record<string, string> = {
   "Non configurée — liens wa.me utilisés": "Not configured — wa.me links used",
   "Paiement mobile (API)": "Mobile payment (API)",
   "Aucun prestataire connecté": "No provider connected",
+  "Paiement Mobile Money en ligne (Notch Pay)": "Online Mobile Money payment (Notch Pay)",
+  "Non configuré — ajoutez NOTCHPAY_PUBLIC_KEY dans Vercel": "Not configured — add NOTCHPAY_PUBLIC_KEY in Vercel",
+  "Connecté": "Connected",
+  "Clé présente, à connecter": "Key present, needs connecting",
+  "Le site et la base sont reliés : les paiements Orange Money et MTN MoMo se confirment seuls.":
+    "The site and the database are linked: Orange Money and MTN MoMo payments confirm themselves.",
+  "Dernière étape : relier le site à la base pour que les paiements se confirment seuls. Aucun secret à saisir.":
+    "Last step: link the site to the database so payments confirm themselves. No secret to enter.",
+  "Reconnecter le paiement en ligne": "Reconnect online payment",
+  "Connecter le paiement en ligne": "Connect online payment",
+  "Le serveur enregistre l'empreinte de sa clé interne dans la base. À refaire seulement si la clé Notch Pay change.":
+    "The server stores the fingerprint of its internal key in the database. Only redo this if the Notch Pay key changes.",
+  "Connecter": "Connect",
+  "Ajoutez d'abord la clé NOTCHPAY_PUBLIC_KEY dans Vercel, puis redéployez le site.":
+    "First add the NOTCHPAY_PUBLIC_KEY key in Vercel, then redeploy the site.",
+  "Paiement en ligne connecté.": "Online payment connected.",
   "Une boutique suspendue disparaît de la page publique et ne peut plus créer de commandes.": "A suspended store disappears from the public page and can no longer create orders.",
   "Nom, adresse, ville": "Name, address, city",
   "Aucune boutique": "No stores",
