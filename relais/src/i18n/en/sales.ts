@@ -134,4 +134,15 @@ export const sales: Record<string, string> = {
   "Ce lien a déjà servi ou a expiré. Demandez-en un nouveau : seul le dernier lien reçu fonctionne.":
     "This link has already been used or has expired. Request a new one: only the latest link works.",
   "Recevoir un nouveau lien": "Get a new link",
+  // Lien du catalogue
+  "Nos articles disponibles :": "Our available items:",
+  "précommande": "pre-order",
+  "… et {n} autre(s) article(s).": "… and {n} more item(s).",
+  "Tout le catalogue, pour commander et payer : {url}": "The full catalogue, to order and pay: {url}",
+  "Lien de tout votre catalogue": "Link to your whole catalogue",
+  "Vos clients voient tous vos articles et commandent seuls. Chaque article a aussi son propre lien : bouton ⋯ sur sa ligne, ou sa fiche.":
+    "Your customers see all your items and order on their own. Each item also has its own link: the ⋯ button on its row, or its page.",
+  "Copier le lien": "Copy link",
+  "Publiez votre boutique dans « Boutique en ligne » pour obtenir le lien de votre catalogue et celui de chaque article.":
+    "Publish your store in \"Online store\" to get your catalogue link and a link for each item.",
 };

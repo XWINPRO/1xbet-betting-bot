@@ -101,6 +101,24 @@ export function waMessages({ t, f }: Tools) {
         .join("\n");
     },
 
+    /** Message « tout le catalogue » à coller dans un groupe WhatsApp : un lien par article + le lien de la boutique. */
+    catalogPost(p: {
+      storeName: string;
+      catalogUrl: string;
+      currency?: string;
+      items: { name: string; price: number | string; url: string; preorder?: boolean }[];
+      more: number;
+    }) {
+      const lines = [`*${p.storeName}*`, t("Nos articles disponibles :"), ""];
+      for (const it of p.items) {
+        lines.push(`• ${it.name} — ${f.money(it.price, p.currency)}${it.preorder ? ` (${t("précommande")})` : ""}`);
+        lines.push(`  ${it.url}`);
+      }
+      if (p.more > 0) lines.push("", t("… et {n} autre(s) article(s).", { n: p.more }));
+      lines.push("", t("Tout le catalogue, pour commander et payer : {url}", { url: p.catalogUrl }));
+      return lines.join("\n");
+    },
+
     orderTracking(p: { storeName: string; customerName?: string | null; reference: string; url: string }) {
       return [
         p.customerName ? t("Bonjour {name},", { name: p.customerName }) : t("Bonjour,"),

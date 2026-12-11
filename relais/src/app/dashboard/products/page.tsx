@@ -8,9 +8,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PRODUCT_STATUS } from "@/lib/status";
 import { publicAssetUrl } from "@/lib/storage";
 import { pageNumber, sanitizeSearch } from "@/lib/search";
-import { waMessages } from "@/lib/whatsapp";
 import { param } from "@/lib/utils";
-import { EmptyState, PageContainer, PageHeader } from "@/components/ui/page";
+import { EmptyState, Notice, PageContainer, PageHeader } from "@/components/ui/page";
+import { CopyButton } from "@/components/ui/client-helpers";
+import { WhatsAppButton } from "@/components/ui/whatsapp-button";
+import { waMessages, whatsappShareUrl } from "@/lib/whatsapp";
 import { Panel } from "@/components/ui/panel";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import { ParamSelect, SearchInput } from "@/components/ui/client-helpers";
@@ -64,6 +66,30 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const linkBase = ctx.store.is_published ? `${site}/p/` : null;
   const hasAny = (allForCounts?.length ?? 0) > 0;
 
+  // Lien de tout le catalogue + message prêt à coller (un lien par article en vente).
+  const CATALOG_MAX = 25;
+  const catalogUrl = ctx.store.is_published && ctx.store.slug ? `${site}/shop/${ctx.store.slug}` : null;
+  let catalogText = "";
+  if (catalogUrl && linkBase) {
+    const { data: forSale, count: forSaleCount } = await supabase
+      .from("products")
+      .select("name, price, promo_price, share_code, sale_mode, track_stock, stock", { count: "exact" })
+      .eq("store_id", ctx.storeId)
+      .eq("status", "active")
+      .order("updated_at", { ascending: false })
+      .limit(CATALOG_MAX);
+    const items = (forSale ?? [])
+      .filter((p) => p.share_code && !(p.track_stock && (p.stock ?? 0) <= 0 && p.sale_mode !== "preorder"))
+      .map((p) => ({ name: p.name, price: p.promo_price ?? p.price, url: `${linkBase}${p.share_code}`, preorder: p.sale_mode === "preorder" }));
+    catalogText = waMessages(i18n).catalogPost({
+      storeName: ctx.store.name,
+      catalogUrl,
+      currency: ctx.store.currency,
+      items,
+      more: Math.max(0, (forSaleCount ?? 0) - (forSale?.length ?? 0)),
+    });
+  }
+
   const href = (patch: Record<string, string | null>) => {
     const params = new URLSearchParams();
     const base: Record<string, string | undefined> = { tab: tab === "all" ? undefined : tab, q: q ?? undefined, category };
@@ -90,6 +116,30 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           ) : null
         }
       />
+      {hasAny ? (
+        catalogUrl ? (
+          <Panel className="mb-5 p-5">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-medium text-ink">{t("Lien de tout votre catalogue")}</p>
+                <p className="mt-0.5 text-[12.5px] text-ink-3">
+                  {t("Vos clients voient tous vos articles et commandent seuls. Chaque article a aussi son propre lien : bouton ⋯ sur sa ligne, ou sa fiche.")}
+                </p>
+                <p className="mt-2 truncate font-mono text-xs text-ink-2">{catalogUrl}</p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <CopyButton value={catalogUrl} label={t("Copier le lien")} />
+                <CopyButton value={catalogText} label={t("Copier pour mon groupe")} variant="primary" />
+                <WhatsAppButton size="sm" label={t("Partager sur WhatsApp")} href={whatsappShareUrl(catalogText)} />
+              </div>
+            </div>
+          </Panel>
+        ) : (
+          <Notice tone="warning" title={t("Boutique non publiée")} className="mb-5">
+            {t("Publiez votre boutique dans « Boutique en ligne » pour obtenir le lien de votre catalogue et celui de chaque article.")}
+          </Notice>
+        )
+      ) : null}
       <Panel>
         <div className="flex flex-col gap-3 border-b border-line px-5 pt-2 lg:flex-row lg:items-end lg:justify-between">
           <FilterTabs
