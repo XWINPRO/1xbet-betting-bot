@@ -24,8 +24,33 @@ const GROUP_BILLING = msg("Paiement des abonnements");
 const GROUP_GPS = msg("Géolocalisation");
 const GROUP_AVAILABILITY = msg("Disponibilité");
 const GROUP_OTHER = msg("Autres");
+const GROUP_LEGAL = msg("Informations légales");
 
 const SETTINGS: Record<string, SettingMeta> = {
+  "legal.operator_name": {
+    label: msg("Nom de l'exploitant"),
+    description: msg("Affiché dans les conditions d'utilisation et la politique de confidentialité."),
+    group: GROUP_LEGAL,
+    placeholder: "MonColis Express",
+  },
+  "legal.contact_email": {
+    label: msg("E-mail de contact"),
+    description: msg("Adresse publique pour les questions et les demandes sur les données personnelles."),
+    group: GROUP_LEGAL,
+    placeholder: "contact@exemple.com",
+  },
+  "legal.contact_phone": {
+    label: msg("Téléphone de contact"),
+    description: msg("Numéro public (WhatsApp ou appel). Laissez vide pour ne pas l'afficher."),
+    group: GROUP_LEGAL,
+    placeholder: "6 90 00 00 00",
+  },
+  "legal.city": {
+    label: msg("Ville"),
+    description: msg("Ville de l'exploitant, affichée dans les pages légales."),
+    group: GROUP_LEGAL,
+    placeholder: "Yaoundé, Cameroun",
+  },
   "billing.payee_name": {
     label: msg("Nom du bénéficiaire"),
     description: msg("Nom affiché aux commerçants pour vérifier le destinataire du paiement."),

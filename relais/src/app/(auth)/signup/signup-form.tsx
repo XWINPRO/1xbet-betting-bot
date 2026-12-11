@@ -47,6 +47,17 @@ export function SignupForm({ next }: { next?: string }) {
       <SubmitButton variant="primary" size="lg" block className="mt-2" pendingLabel={t("Création du compte…")}>
         {t("Créer mon compte")}
       </SubmitButton>
+      <p className="text-center text-xs leading-relaxed text-ink-4">
+        {t("En créant un compte, vous acceptez les")}{" "}
+        <a href="/conditions" target="_blank" className="underline underline-offset-2 hover:text-ink">
+          {t("conditions d'utilisation")}
+        </a>{" "}
+        {t("et la")}{" "}
+        <a href="/confidentialite" target="_blank" className="underline underline-offset-2 hover:text-ink">
+          {t("politique de confidentialité")}
+        </a>
+        .
+      </p>
     </form>
   );
 }

@@ -1,4 +1,5 @@
 import { phoneDigits } from "@/lib/phone";
+import { env } from "@/lib/env";
 import type { I18n } from "@/i18n/translate";
 
 /**
@@ -137,11 +138,11 @@ export function waMessages({ t, f }: Tools) {
     },
 
     courierInvite(p: { storeName: string; url: string }) {
-      return t("Bonjour, {store} vous invite à rejoindre son équipe de livreurs sur Relais. Ouvrez ce lien sur votre téléphone pour activer votre accès : {url}", { store: p.storeName, url: p.url });
+      return t("Bonjour, {store} vous invite à rejoindre son équipe de livreurs sur {app}. Ouvrez ce lien sur votre téléphone pour activer votre accès : {url}", { store: p.storeName, url: p.url, app: env.appName });
     },
 
     staffInvite(p: { storeName: string; url: string }) {
-      return t("Bonjour, vous êtes invité(e) à rejoindre l'équipe de {store} sur Relais : {url}", { store: p.storeName, url: p.url });
+      return t("Bonjour, vous êtes invité(e) à rejoindre l'équipe de {store} sur {app} : {url}", { store: p.storeName, url: p.url, app: env.appName });
     },
   };
 }

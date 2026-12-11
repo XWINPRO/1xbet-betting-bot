@@ -311,6 +311,14 @@ export function Storefront({ store, products, categories, shareBase }: { store: 
         <div className="mt-8 flex flex-col items-center gap-3">
           <LanguageSwitcher compact />
           <p className="text-center text-xs text-ink-4">{t("Boutique propulsée par {app}", { app: env.appName })}</p>
+          <p className="flex gap-3 text-center text-xs text-ink-4">
+            <a href="/conditions" className="hover:text-ink">
+              {t("Conditions d'utilisation")}
+            </a>
+            <a href="/confidentialite" className="hover:text-ink">
+              {t("Politique de confidentialité")}
+            </a>
+          </p>
         </div>
       </main>
 

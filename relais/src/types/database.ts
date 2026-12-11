@@ -1825,6 +1825,10 @@ export type Database = {
         Args: { p_code: string; p_payload: Json }
         Returns: undefined
       }
+      get_legal_info: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_register_payments_secret: {
         Args: { p_hash: string }
         Returns: undefined

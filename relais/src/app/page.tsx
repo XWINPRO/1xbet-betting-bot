@@ -192,6 +192,14 @@ export default async function LandingPage() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-ink-3 sm:px-5">
           <Brand size="sm" />
+          <nav className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link href="/conditions" className="hover:text-ink">
+              {t("Conditions d'utilisation")}
+            </Link>
+            <Link href="/confidentialite" className="hover:text-ink">
+              {t("Politique de confidentialité")}
+            </Link>
+          </nav>
           <p>{t("Cartographie © contributeurs OpenStreetMap")}</p>
         </div>
       </footer>
