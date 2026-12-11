@@ -15,6 +15,11 @@ export async function GET(request: Request) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(new URL(next, url.origin));
+  } else if (next === "/reset-password" && !url.searchParams.get("error")) {
+    // Réinitialisation en flux implicite : la session est dans le fragment
+    // (#access_token=…), invisible du serveur. Le navigateur conserve le
+    // fragment lors de la redirection ; la page l'installe elle-même.
+    return NextResponse.redirect(new URL(next, url.origin));
   }
   return NextResponse.redirect(new URL("/login?error=link", url.origin));
 }

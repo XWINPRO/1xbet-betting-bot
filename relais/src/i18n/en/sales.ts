@@ -129,4 +129,9 @@ export const sales: Record<string, string> = {
   "Payer le reste maintenant": "Pay the rest now",
   "Bonjour, j'ai une question sur ma commande {ref}.": "Hello, I have a question about my order {ref}.",
   "Contacter la boutique": "Contact the store",
+  // Réinitialisation du mot de passe
+  "Lien expiré": "Link expired",
+  "Ce lien a déjà servi ou a expiré. Demandez-en un nouveau : seul le dernier lien reçu fonctionne.":
+    "This link has already been used or has expired. Request a new one: only the latest link works.",
+  "Recevoir un nouveau lien": "Get a new link",
 };

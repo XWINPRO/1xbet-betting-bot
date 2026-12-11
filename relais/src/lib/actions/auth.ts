@@ -7,6 +7,8 @@ import { getSiteUrl } from "@/lib/auth";
 import { loginSchema, passwordSchema, signupSchema } from "@/lib/validation/schemas";
 import { fail, toUserMessage, zodFieldErrors, type ActionResult } from "@/lib/errors";
 import { z } from "zod";
+import { createClient } from "@supabase/supabase-js";
+import { env } from "@/lib/env";
 
 /** N'autorise que des redirections internes. */
 function safeNext(next: string | null | undefined, fallback = "/home") {
@@ -56,7 +58,13 @@ export async function requestPasswordResetAction(_prev: ActionResult | null, for
   const parsed = z.object({ email: z.email(msg("Adresse e-mail invalide")).trim().toLowerCase() }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(msg("Adresse e-mail invalide."), zodFieldErrors(parsed.error.issues));
   const site = await getSiteUrl();
-  const supabase = await createSupabaseServerClient();
+  // Flux « implicite » et non PKCE : le lien reçu par e-mail doit marcher sur
+  // n'importe quel appareil (souvent le téléphone), pas seulement dans le
+  // navigateur où la demande a été faite. La session arrive dans le fragment
+  // de l'URL et la page /reset-password l'installe.
+  const supabase = createClient(env.supabaseUrl, env.supabaseKey, {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${site}/auth/callback?next=${encodeURIComponent("/reset-password")}`,
   });
