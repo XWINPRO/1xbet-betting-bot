@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { setStoreStatusAction } from "@/lib/actions/admin";
+import { setStoreOnlinePaymentsAction, setStoreStatusAction } from "@/lib/actions/admin";
 import { formatPhone } from "@/lib/phone";
 import { pageNumber, sanitizeSearch } from "@/lib/search";
 import { param } from "@/lib/utils";
@@ -32,7 +32,7 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
   const supabase = await createSupabaseServerClient();
   let query = supabase
     .from("stores")
-    .select("id, name, slug, city, phone, is_published, status, status_reason, created_at, organizations(owner_id, profiles(full_name, email))", { count: "exact" })
+    .select("id, name, slug, city, phone, is_published, status, status_reason, created_at, online_payments_allowed, organizations(owner_id, profiles(full_name, email))", { count: "exact" })
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE, page * PAGE - 1);
   if (q) query = query.or(`name.ilike.%${q}%,slug.ilike.%${q}%,city.ilike.%${q}%`);
@@ -104,6 +104,7 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
                           {s.status === "suspended" ? <Badge tone="danger">{t("Suspendue")}</Badge> : s.is_published ? <Badge tone="success">{t("Publiée")}</Badge> : <Badge tone="neutral">{t("Non publiée")}</Badge>}
                           <span className="text-xs text-ink-3">{t("depuis le {date}", { date: f.date(s.created_at) })}</span>
                           {s.status_reason ? <span className="text-xs text-danger-ink">{s.status_reason}</span> : null}
+                          {s.online_payments_allowed ? <Badge tone="accent">{t("Paiement en ligne")}</Badge> : null}
                         </div>
                       </TD>
                       <TD align="right">
@@ -113,6 +114,18 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
                               {t("Voir")} <ExternalLink className="size-3.5" />
                             </Link>
                           ) : null}
+                          <ConfirmAction
+                            label={s.online_payments_allowed ? t("Retirer le paiement en ligne") : t("Autoriser le paiement en ligne")}
+                            title={s.online_payments_allowed ? t("Retirer le paiement en ligne") : t("Autoriser le paiement en ligne")}
+                            description={
+                              s.online_payments_allowed
+                                ? t("Les clients de cette boutique ne pourront plus payer Orange Money ou MTN MoMo en ligne. Le paiement à la livraison et la confirmation manuelle restent possibles.")
+                                : t("Tant que le versement direct aux vendeurs n'est pas actif, l'argent payé en ligne dans cette boutique arrive sur votre compte Notch Pay : vous devrez le reverser au commerçant.")
+                            }
+                            confirmLabel={s.online_payments_allowed ? t("Retirer") : t("Autoriser")}
+                            variant="ghost"
+                            action={setStoreOnlinePaymentsAction.bind(null, s.id, !s.online_payments_allowed)}
+                          />
                           <ConfirmAction
                             label={s.status === "suspended" ? t("Réactiver") : t("Suspendre")}
                             title={s.status === "suspended" ? t("Réactiver la boutique") : t("Suspendre la boutique")}

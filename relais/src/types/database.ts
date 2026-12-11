@@ -1484,6 +1484,7 @@ export type Database = {
           email: string | null
           id: string
           is_published: boolean
+          online_payments_allowed: boolean
           lat: number | null
           lng: number | null
           logo_path: string | null
@@ -1518,6 +1519,7 @@ export type Database = {
           email?: string | null
           id?: string
           is_published?: boolean
+          online_payments_allowed?: boolean
           lat?: number | null
           lng?: number | null
           logo_path?: string | null
@@ -1551,6 +1553,7 @@ export type Database = {
           email?: string | null
           id?: string
           is_published?: boolean
+          online_payments_allowed?: boolean
           lat?: number | null
           lng?: number | null
           logo_path?: string | null
@@ -1828,6 +1831,10 @@ export type Database = {
       get_legal_info: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      admin_set_store_online_payments: {
+        Args: { p_allowed: boolean; p_store_id: string }
+        Returns: undefined
       }
       admin_register_payments_secret: {
         Args: { p_hash: string }

@@ -117,6 +117,15 @@ export async function updateClaimAction(id: string, status: ClaimStatus, resolut
   return ok(null, msg("Réclamation mise à jour."));
 }
 
+/** Autorise ou retire le paiement Mobile Money en ligne pour une boutique. */
+export async function setStoreOnlinePaymentsAction(storeId: string, allowed: boolean): Promise<ActionResult> {
+  const supabase = await admin();
+  const { error } = await supabase.rpc("admin_set_store_online_payments", { p_store_id: storeId, p_allowed: allowed });
+  if (error) return fail(toUserMessage(error));
+  revalidatePath("/admin/stores");
+  return ok(null, allowed ? msg("Paiement en ligne autorisé pour cette boutique.") : msg("Paiement en ligne retiré pour cette boutique."));
+}
+
 /**
  * Relie ce serveur à la base pour le paiement en ligne : le serveur calcule
  * l'empreinte de son propre secret et l'enregistre (réservé aux admins).

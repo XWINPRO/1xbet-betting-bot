@@ -50,6 +50,10 @@ export async function placeStorefrontOrderAction(
   if (input.delivery_mode === "delivery" && (input.customer.address ?? "").trim().length < 3) return fail(msg("Indiquez l'adresse de livraison."), { address: msg("Adresse requise") });
   if (input.payment_plan && !["on_delivery", "full", "deposit"].includes(input.payment_plan)) return fail(msg("Mode de paiement invalide."));
   const supabase = await createSupabaseServerClient();
+  if (input.payment_plan === "full" || input.payment_plan === "deposit") {
+    const { data: st } = await supabase.from("stores").select("online_payments_allowed").eq("slug", slug.toLowerCase()).maybeSingle();
+    if (!st?.online_payments_allowed) return fail(toUserMessage({ message: "online_payment_not_allowed" }));
+  }
   const { data, error } = await supabase.rpc("place_storefront_order", {
     p_store_slug: slug,
     p_payload: { ...input, customer: { ...input.customer, phone } },

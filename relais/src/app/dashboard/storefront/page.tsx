@@ -27,7 +27,7 @@ export default async function StorefrontPage() {
       <StorefrontForm
         storeId={ctx.storeId}
         siteUrl={site}
-        onlinePayments={onlinePaymentsEnabled}
+        onlinePayments={onlinePaymentsEnabled && Boolean(s.online_payments_allowed)}
         initial={{
           name: s.name,
           slug: s.slug,

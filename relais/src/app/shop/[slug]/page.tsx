@@ -13,7 +13,7 @@ async function loadStore(slug: string) {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("stores")
-    .select("id, name, slug, description, category, phone, whatsapp, address, city, logo_path, banner_path, opening_hours, delivery_terms, default_delivery_fee, currency, accepted_payment_methods, is_published, status, deposit_percent, preorder_requires_payment")
+    .select("id, name, slug, description, category, phone, whatsapp, address, city, logo_path, banner_path, opening_hours, delivery_terms, default_delivery_fee, currency, accepted_payment_methods, is_published, status, deposit_percent, preorder_requires_payment, online_payments_allowed")
     .eq("slug", slug.toLowerCase())
     .eq("is_published", true)
     .eq("status", "active")
@@ -100,7 +100,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
           accepted_payment_methods: store.accepted_payment_methods,
           deposit_percent: store.deposit_percent,
           preorder_requires_payment: store.preorder_requires_payment,
-          online_payments: onlinePaymentsEnabled,
+          online_payments: onlinePaymentsEnabled && store.online_payments_allowed,
         }}
         products={(products ?? []).map((p) => ({
           ...p,

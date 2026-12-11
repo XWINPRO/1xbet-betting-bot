@@ -24,11 +24,16 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   if (order) {
     const o = order as unknown as OrderTrackingPayload;
     const { t } = await getI18n();
+    let storeAllowsOnline = false;
+    if (onlinePaymentsEnabled && o.store.slug) {
+      const { data: st } = await supabase.from("stores").select("online_payments_allowed").eq("slug", o.store.slug).maybeSingle();
+      storeAllowsOnline = Boolean(st?.online_payments_allowed);
+    }
     return (
       <div className="min-h-dvh bg-canvas">
         <PublicHeader store={o.store.name ? { name: o.store.name, slug: o.store.slug, logo_path: o.store.logo_path } : null} />
         <main className="mx-auto max-w-2xl px-4 py-6">
-          <OrderTrackingView token={token} initial={o} paymentsEnabled={onlinePaymentsEnabled} />
+          <OrderTrackingView token={token} initial={o} paymentsEnabled={onlinePaymentsEnabled && storeAllowsOnline} />
           <p className="mt-8 text-center text-xs text-ink-4">{t("Suivi fourni par {app}.", { app: env.appName })}</p>
         </main>
       </div>

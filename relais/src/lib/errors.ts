@@ -78,6 +78,7 @@ const MESSAGES: Record<string, string> = {
   invalid_payment_plan: msg("Mode de paiement invalide."),
   payment_plan_method_mismatch: msg("Ce mode de paiement ne correspond pas au moyen choisi."),
   deposit_not_offered: msg("Cette boutique ne propose pas d'acompte."),
+  online_payment_not_allowed: msg("Le paiement en ligne n'est pas encore disponible pour cette boutique. Choisissez un autre moyen de paiement."),
   preorder_requires_payment: msg("Une précommande se paie maintenant (en totalité ou par acompte), pas à la livraison."),
   too_many_pending_payments: msg("Vous avez déjà plusieurs commandes en attente de paiement. Payez-les ou attendez leur annulation."),
   nothing_to_pay: msg("Il n'y a rien à payer pour cette commande."),

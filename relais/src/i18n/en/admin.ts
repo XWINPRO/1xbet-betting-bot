@@ -172,6 +172,16 @@ export const admin: Record<string, string> = {
   "Ajoutez d'abord la clé NOTCHPAY_PUBLIC_KEY dans Vercel, puis redéployez le site.":
     "First add the NOTCHPAY_PUBLIC_KEY key in Vercel, then redeploy the site.",
   "Paiement en ligne connecté.": "Online payment connected.",
+  "Paiement en ligne autorisé pour cette boutique.": "Online payment allowed for this store.",
+  "Paiement en ligne retiré pour cette boutique.": "Online payment removed for this store.",
+  "Retirer le paiement en ligne": "Remove online payment",
+  "Autoriser le paiement en ligne": "Allow online payment",
+  "Les clients de cette boutique ne pourront plus payer Orange Money ou MTN MoMo en ligne. Le paiement à la livraison et la confirmation manuelle restent possibles.":
+    "This store's customers will no longer be able to pay by Orange Money or MTN MoMo online. Payment on delivery and manual confirmation remain available.",
+  "Tant que le versement direct aux vendeurs n'est pas actif, l'argent payé en ligne dans cette boutique arrive sur votre compte Notch Pay : vous devrez le reverser au commerçant.":
+    "Until direct payouts to sellers are active, money paid online in this store lands in your Notch Pay account: you will have to pass it on to the merchant.",
+  "Retirer": "Remove",
+  "Autoriser": "Allow",
   "Informations légales": "Legal information",
   "Nom de l'exploitant": "Operator name",
   "Affiché dans les conditions d'utilisation et la politique de confidentialité.": "Shown in the terms of use and the privacy policy.",

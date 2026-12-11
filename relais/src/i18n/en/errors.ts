@@ -193,4 +193,6 @@ export const errors: Record<string, string> = {
   "Invitation révoquée.": "Invitation revoked.",
   "Permissions mises à jour.": "Permissions updated.",
   "Membre retiré.": "Member removed.",
+  "Le paiement en ligne n'est pas encore disponible pour cette boutique. Choisissez un autre moyen de paiement.":
+    "Online payment is not available for this store yet. Choose another payment method.",
 };
