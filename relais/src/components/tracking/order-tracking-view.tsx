@@ -10,6 +10,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/page";
 import { TrackingView } from "@/components/tracking/tracking-view";
+import { EscrowPanel } from "@/components/tracking/escrow-panel";
 import { whatsappUrl } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
 import { msg } from "@/i18n/msg";
@@ -92,7 +93,7 @@ export function OrderTrackingView({ token, initial, paymentsEnabled }: { token: 
     return () => clearInterval(id);
   }, [closed, reload]);
 
-  // Vérifie un paiement en cours (retour de la page Notch Pay, page rouverte…).
+  // Vérifie un paiement en cours (page rouverte, validation faite ailleurs…).
   const check = React.useCallback(async () => {
     const res = await checkPaymentAction(token);
     if (!res.ok) return "pending" as const;
@@ -132,10 +133,6 @@ export function OrderTrackingView({ token, initial, paymentsEnabled }: { token: 
       if (!res.ok) {
         setStage("idle");
         setPayError(res.error);
-        return;
-      }
-      if (res.data.kind === "redirect" && res.data.url) {
-        window.location.assign(res.data.url);
         return;
       }
       setStage("waiting");
@@ -220,7 +217,9 @@ export function OrderTrackingView({ token, initial, paymentsEnabled }: { token: 
 
         {data.status === "cancelled" ? (
           <Notice tone="neutral" className="mt-4" icon={<CircleAlert />}>
-            {t("Cette commande a été annulée. Si vous avez payé, la boutique vous rembourse ; contactez-la au besoin.")}
+            {data.escrow
+              ? t("Cette commande a été annulée. Votre paiement en ligne vous est remboursé automatiquement sur le numéro qui a payé.")
+              : t("Cette commande a été annulée. Si vous avez payé, la boutique vous rembourse ; contactez-la au besoin.")}
           </Notice>
         ) : (
           <ol className="mt-5 flex flex-col">
@@ -249,6 +248,10 @@ export function OrderTrackingView({ token, initial, paymentsEnabled }: { token: 
           </ol>
         )}
       </section>
+
+      {data.escrow && data.status !== "awaiting_payment" ? (
+        <EscrowPanel token={token} status={data.status} escrow={data.escrow} currency={data.currency} onChanged={() => void reload()} />
+      ) : null}
 
       {data.status === "awaiting_payment" ? (
         <section className="rounded-lg border-2 border-ink bg-surface p-5 shadow-xs">

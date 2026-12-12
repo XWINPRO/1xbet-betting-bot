@@ -120,7 +120,7 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
                             description={
                               s.online_payments_allowed
                                 ? t("Les clients de cette boutique ne pourront plus payer Orange Money ou MTN MoMo en ligne. Le paiement à la livraison et la confirmation manuelle restent possibles.")
-                                : t("Tant que le versement direct aux vendeurs n'est pas actif, l'argent payé en ligne dans cette boutique arrive sur votre compte Notch Pay : vous devrez le reverser au commerçant.")
+                                : t("Les clients pourront payer en ligne. L'argent reste bloqué jusqu'à la réception, puis il est versé automatiquement sur le numéro du commerçant.")
                             }
                             confirmLabel={s.online_payments_allowed ? t("Retirer") : t("Autoriser")}
                             variant="ghost"

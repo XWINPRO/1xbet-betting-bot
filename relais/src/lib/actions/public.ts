@@ -1,6 +1,7 @@
 "use server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { onlinePaymentsEnabled } from "@/lib/server-env";
 import { claimSchema } from "@/lib/validation/schemas";
 import { msg } from "@/i18n/msg";
 import { fail, ok, toUserMessage, zodFieldErrors, type ActionResult } from "@/lib/errors";
@@ -51,6 +52,7 @@ export async function placeStorefrontOrderAction(
   if (input.payment_plan && !["on_delivery", "full", "deposit"].includes(input.payment_plan)) return fail(msg("Mode de paiement invalide."));
   const supabase = await createSupabaseServerClient();
   if (input.payment_plan === "full" || input.payment_plan === "deposit") {
+    if (!onlinePaymentsEnabled) return fail(toUserMessage({ message: "online_payment_not_allowed" }));
     const { data: st } = await supabase.from("stores").select("online_payments_allowed").eq("slug", slug.toLowerCase()).maybeSingle();
     if (!st?.online_payments_allowed) return fail(toUserMessage({ message: "online_payment_not_allowed" }));
   }

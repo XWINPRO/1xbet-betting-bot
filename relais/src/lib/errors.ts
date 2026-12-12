@@ -87,6 +87,12 @@ const MESSAGES: Record<string, string> = {
   invalid_provider: msg("Paiement en ligne indisponible."),
   amount_mismatch: msg("Le montant reçu ne correspond pas au montant attendu."),
   order_not_ready: msg("Cette commande n'est pas encore prête à être livrée (paiement ou arrivage en attente)."),
+  order_not_delivered: msg("Cette action n'est possible qu'une fois la commande livrée."),
+  no_online_payment: msg("Cette commande n'a pas été payée en ligne : contactez directement la boutique."),
+  refund_not_possible: msg("Une demande est déjà en cours, ou le paiement a déjà été versé ou remboursé."),
+  refund_window_closed: msg("Le délai pour demander un remboursement est dépassé : contactez la boutique."),
+  payout_account_missing: msg("La boutique n'a pas encore enregistré son numéro de versement."),
+  invalid_input: msg("Données invalides."),
   // Auth
   "Invalid login credentials": msg("Adresse e-mail ou mot de passe incorrect."),
   "Email not confirmed": msg("Confirmez votre adresse e-mail avant de vous connecter (lien reçu par e-mail)."),

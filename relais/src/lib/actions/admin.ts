@@ -133,7 +133,7 @@ export async function setStoreOnlinePaymentsAction(storeId: string, allowed: boo
 export async function linkOnlinePaymentsAction(): Promise<ActionResult> {
   const supabase = await admin();
   if (!onlinePaymentsEnabled) {
-    return fail(msg("Ajoutez d'abord la clé NOTCHPAY_PUBLIC_KEY dans Vercel, puis redéployez le site."));
+    return fail(msg("Ajoutez d'abord les trois clés MeSomb dans Vercel, puis redéployez le site."));
   }
   const { error } = await supabase.rpc("admin_register_payments_secret", { p_hash: paymentsSecretHash() });
   if (error) return fail(toUserMessage(error));

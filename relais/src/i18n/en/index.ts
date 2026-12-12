@@ -5,6 +5,7 @@ import { dashboard } from "./dashboard";
 import { errors } from "./errors";
 import { publicPages } from "./public";
 import { sales } from "./sales";
+import { payments } from "./payments";
 
 /** Dictionnaire anglais : texte français (clé) → texte anglais. */
 export const en: Record<string, string> = {
@@ -15,4 +16,5 @@ export const en: Record<string, string> = {
   ...courier,
   ...admin,
   ...sales,
+  ...payments,
 };
