@@ -9,7 +9,7 @@ import { Panel, PanelHeader } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/badge";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
-import { ResolveEscrow, RetryPayout } from "./escrow-actions";
+import { CancelWithdrawal, ResolveEscrow, RetryPayout } from "./escrow-actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -23,6 +23,7 @@ type Overview = {
   to_send: number;
   platform_share: number;
   commissions: number;
+  vendor_balances: number;
   subscriptions_collected: number;
   subscriptions_fees: number;
   orders_collected: number;
@@ -51,7 +52,8 @@ export default async function AdminEscrowPage() {
   await requireAdmin();
   const { t, f } = await getI18n();
   const supabase = await createSupabaseServerClient();
-  const [{ data: overview }, { data: disputes }, { data: payouts }, { data: recent }] = await Promise.all([
+  const staleBefore = new Date(Date.now() - 7 * 24 * 3600_000).toISOString();
+  const [{ data: overview }, { data: disputes }, { data: payouts }, { data: recent }, { data: staleRows }] = await Promise.all([
     supabase.rpc("admin_payments_overview"),
     supabase
       .from("order_escrows")
@@ -70,7 +72,24 @@ export default async function AdminEscrowPage() {
       .select("id, status, held_amount, payout_amount, commission_amount, currency, created_at, orders(reference), stores(name)")
       .order("created_at", { ascending: false })
       .limit(30),
+    // Payées depuis plus de 7 jours et toujours pas livrées : à vérifier avec la boutique et le client
+    supabase
+      .from("order_escrows")
+      .select("id, held_amount, currency, created_at, orders(reference, status, customer_name, customer_phone), stores(name)")
+      .eq("status", "held")
+      .lt("created_at", staleBefore)
+      .order("created_at", { ascending: true })
+      .limit(50),
   ]);
+  type Stale = {
+    id: string;
+    held_amount: number;
+    currency: string;
+    created_at: string;
+    orders: { reference: string; status: string; customer_name: string; customer_phone: string } | null;
+    stores: { name: string } | null;
+  };
+  const stale = ((staleRows ?? []) as unknown as Stale[]).filter((e) => e.orders && e.orders.status !== "delivered");
   const o = (overview ?? null) as Overview | null;
   const money = (v: number | undefined) => f.money(Number(v ?? 0), "XAF");
 
@@ -95,13 +114,13 @@ export default async function AdminEscrowPage() {
               label={t("À ne pas retirer")}
               value={money(o.reserved)}
               tone={o.reserved > 0 ? "warning" : "default"}
-              hint={t("Argent des vendeurs et des clients")}
+              hint={t("Soldes des vendeurs ({amount}), argent bloqué et envois en cours", { amount: money(o.vendor_balances) })}
             />
             <Stat label={t("Votre part")} value={money(o.platform_share)} tone={o.platform_share > 0 ? "success" : "default"} hint={t("Abonnements et commissions, depuis le début")} />
             <Stat label={t("Litiges")} value={o.disputes} tone={o.disputes > 0 ? "danger" : "default"} />
           </StatStrip>
           <p className="mb-6 text-[13px] text-ink-3">
-            {t("Quand vous retirez de l'argent de votre compte MeSomb, gardez toujours au moins le montant « À ne pas retirer » : il sert à payer les vendeurs et à rembourser les clients. Votre part inclut {subs} d'abonnements et {comm} de commissions.", {
+            {t("Quand vous retirez de l'argent de votre compte MeSomb, gardez toujours au moins le montant « À ne pas retirer » : il appartient aux vendeurs (leurs soldes) et aux clients (argent bloqué). Votre part inclut {subs} d'abonnements et {comm} de commissions.", {
               subs: money(o.subscriptions_collected - o.subscriptions_fees),
               comm: money(o.commissions),
             })}
@@ -149,8 +168,31 @@ export default async function AdminEscrowPage() {
         )}
       </Panel>
 
+      {stale.length ? (
+        <Panel className="mb-6">
+          <PanelHeader
+            title={t("Payées mais pas livrées depuis plus de 7 jours")}
+            description={t("Le client n'a pas confirmé la réception et aucun livreur n'a marqué la livraison. Contactez la boutique et le client, puis décidez.")}
+          />
+          <ul className="divide-y divide-line">
+            {stale.map((e) => (
+              <li key={e.id} className="grid gap-4 px-5 py-4 lg:grid-cols-[1fr_340px]">
+                <div className="min-w-0 text-[13.5px]">
+                  <p className="font-medium">{t("Commande {ref}", { ref: e.orders?.reference ?? "" })}</p>
+                  <p className="text-ink-3">
+                    {e.stores?.name} · {e.orders?.customer_name} ({e.orders?.customer_phone}) · {f.money(e.held_amount, e.currency)}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-3">{t("Payée le {date}", { date: f.dateTime(e.created_at) })}</p>
+                </div>
+                <ResolveEscrow escrowId={e.id} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+
       <Panel className="mb-6">
-        <PanelHeader title={t("Versements et remboursements en cours")} description={t("Envoyés automatiquement ; un échec est réessayé plusieurs fois avant de vous être signalé.")} />
+        <PanelHeader title={t("Retraits et remboursements en cours")} description={t("Envoyés automatiquement ; un échec est réessayé plusieurs fois avant de vous être signalé.")} />
         {!payouts?.length ? (
           <EmptyState compact title={t("Rien en cours")} />
         ) : (
@@ -169,10 +211,11 @@ export default async function AdminEscrowPage() {
                   <TR key={p.id}>
                     <TD>
                       <p>
-                        {p.kind === "vendor_release" ? t("Vendeur") : t("Remboursement client")} · {(p.stores as { name: string } | null)?.name}
+                        {p.kind === "customer_refund" ? t("Remboursement client") : p.kind === "vendor_withdrawal" ? t("Retrait du vendeur") : t("Vendeur")} ·{" "}
+                        {(p.stores as { name: string } | null)?.name}
                       </p>
                       <p className="text-xs text-ink-3">
-                        {(p.orders as { reference: string } | null)?.reference} · {p.service ?? "—"} {p.receiver ?? ""}
+                        {(p.orders as { reference: string } | null)?.reference ?? p.reference} · {p.service ?? "—"} {p.receiver ?? ""}
                       </p>
                     </TD>
                     <TD>
@@ -182,7 +225,12 @@ export default async function AdminEscrowPage() {
                     <TD align="right" className="font-medium">
                       {f.money(p.amount, p.currency)}
                     </TD>
-                    <TD align="right">{["needs_attention", "failed"].includes(p.status) ? <RetryPayout payoutId={p.id} /> : null}</TD>
+                    <TD align="right">
+                      <div className="flex justify-end gap-2">
+                        {["needs_attention", "failed"].includes(p.status) ? <RetryPayout payoutId={p.id} /> : null}
+                        {p.kind === "vendor_withdrawal" && ["needs_attention", "failed", "queued"].includes(p.status) ? <CancelWithdrawal payoutId={p.id} /> : null}
+                      </div>
+                    </TD>
                   </TR>
                 ))}
               </tbody>

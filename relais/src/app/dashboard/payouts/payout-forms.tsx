@@ -3,8 +3,9 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { respondRefundAction, setPayoutAccountAction } from "@/lib/actions/escrow";
+import { requestWithdrawalAction, respondRefundAction, setPayoutAccountAction } from "@/lib/actions/escrow";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Notice } from "@/components/ui/page";
@@ -93,6 +94,100 @@ export function PayoutAccountForm({ initial }: { initial: { service: "MTN" | "OR
   );
 }
 
+/** Bouton « Retirer » : le propriétaire envoie tout ou partie de son solde sur son numéro. */
+export function WithdrawButton({
+  available,
+  minimum,
+  currency,
+  account,
+}: {
+  available: number;
+  minimum: number;
+  currency: string;
+  account: { service: "MTN" | "ORANGE"; phone: string; holder_name: string } | null;
+}) {
+  const { t, f } = useI18n();
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  const [amount, setAmount] = React.useState(String(Math.floor(available)));
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const value = Math.floor(Number(amount.replace(/\s/g, "")) || 0);
+  const tooSmall = value < minimum;
+  const tooBig = value > available;
+
+  async function submit() {
+    setPending(true);
+    setError(null);
+    const res = await requestWithdrawalAction(value);
+    setPending(false);
+    if (!res.ok) return setError(res.error);
+    toast.success(t(res.message ?? ""));
+    setOpen(false);
+    router.refresh();
+  }
+
+  const disabled = !account || available < minimum;
+  return (
+    <>
+      <Button
+        variant="primary"
+        disabled={disabled}
+        onClick={() => {
+          setAmount(String(Math.floor(available)));
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        {t("Retirer mon argent")}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          title={t("Retirer de l'argent")}
+          description={
+            account
+              ? t("Vers {operator} · {phone} ({name})", {
+                  operator: account.service === "MTN" ? "MTN MoMo" : "Orange Money",
+                  phone: account.phone.replace(/^\+237/, ""),
+                  name: account.holder_name,
+                })
+              : undefined
+          }
+          size="sm"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                {t("Annuler")}
+              </Button>
+              <Button variant="primary" loading={pending} disabled={tooSmall || tooBig} onClick={() => void submit()}>
+                {t("Retirer {amount}", { amount: f.money(value, currency) })}
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            {error ? <Notice tone="danger">{t(error)}</Notice> : null}
+            <Field
+              label={t("Montant")}
+              htmlFor="withdraw-amount"
+              error={tooBig ? t("Votre solde disponible ne suffit pas pour ce retrait.") : tooSmall ? t("Minimum : {amount}.", { amount: f.money(minimum, currency) }) : undefined}
+              hint={t("Disponible : {amount}", { amount: f.money(available, currency) })}
+            >
+              <Input id="withdraw-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d\s]/g, ""))} />
+            </Field>
+            <button type="button" className="self-start text-[13px] font-medium text-accent hover:underline" onClick={() => setAmount(String(Math.floor(available)))}>
+              {t("Tout retirer")}
+            </button>
+            <p className="text-[13px] text-ink-3">
+              {t("Le montant arrive en entier sur votre numéro, en général en quelques minutes. Les frais de l'opérateur pour cet envoi sont ensuite retirés de votre solde.")}
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 /** Réponse du vendeur à une demande de remboursement. */
 export function RefundResponse({ orderId }: { orderId: string }) {
   const { t } = useI18n();
@@ -102,7 +197,7 @@ export function RefundResponse({ orderId }: { orderId: string }) {
   const [pending, setPending] = React.useState<"accept" | "refuse" | null>(null);
 
   async function respond(accept: boolean) {
-    if (accept && !window.confirm(t("Rembourser le client ? L'argent de cette vente lui sera renvoyé et vous ne le recevrez pas."))) return;
+    if (accept && !window.confirm(t("Rembourser le client ? L'argent de cette vente lui sera renvoyé et vous ne le recevrez pas. Si la commande n'est pas encore livrée, elle sera annulée."))) return;
     setPending(accept ? "accept" : "refuse");
     const res = await respondRefundAction(orderId, accept, note);
     setPending(null);

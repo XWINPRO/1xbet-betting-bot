@@ -50,7 +50,17 @@ function providerError(message: string): string {
 // Commandes
 // ---------------------------------------------------------------------------
 
-export async function startOrderPayment(input: { token: string; method: PaymentMethod; phone: string }): Promise<StartResult> {
+/**
+ * Lance un paiement de commande. `buyerKeyHash` est l'empreinte de la clé
+ * remise au navigateur qui paie : elle ne donnera le droit de confirmer la
+ * réception (ou de signaler un problème) que si ce paiement-là aboutit.
+ */
+export async function startOrderPayment(input: {
+  token: string;
+  method: PaymentMethod;
+  phone: string;
+  buyerKeyHash?: string;
+}): Promise<StartResult> {
   if (!onlinePaymentsEnabled) return { kind: "error", error: "invalid_provider" };
   const payer = localNumber(input.phone);
   if (!payer) return { kind: "error", error: "invalid_phone" };
@@ -64,8 +74,17 @@ export async function startOrderPayment(input: { token: string; method: PaymentM
     p_payer_phone: payer,
   });
   if (error || !data) return { kind: "error", error: error?.message ?? "payment_failed" };
-  const p = data as { reference: string; amount: number; currency: string; order_reference: string };
+  const p = data as { transaction_id: string; reference: string; amount: number; currency: string; order_reference: string };
   const amount = Number(p.amount);
+
+  if (input.buyerKeyHash && p.transaction_id) {
+    // Sans cette clé, le client ne pourrait pas confirmer la réception : la boutique serait payée à la fin du délai.
+    await supabase.rpc("server_add_buyer_key", {
+      p_secret: secret(),
+      p_transaction_id: p.transaction_id,
+      p_key_hash: input.buyerKeyHash,
+    });
+  }
 
   const res = await collect({
     amount,
@@ -195,7 +214,7 @@ export async function checkSubscriptionPayment(reference: string): Promise<Payme
 type ClaimedPayout = {
   id: string;
   trx_id: string;
-  kind: "vendor_release" | "customer_refund";
+  kind: "vendor_release" | "vendor_withdrawal" | "customer_refund";
   amount: number;
   service: MesombService;
   receiver: string;
@@ -265,7 +284,7 @@ export async function runPaymentsTick(): Promise<TickReport> {
     else if (p.status === "processing") await reportPayout(p.id, "pending", { pk: remote.pk });
   }
 
-  // 3. Nouveaux versements (vendeurs) et remboursements (clients)
+  // 3. Nouveaux versements : retraits des vendeurs et remboursements des clients
   const { data: claimed } = await supabase.rpc("server_claim_payouts", { p_secret: secret(), p_limit: 10 });
   for (const p of (claimed ?? []) as ClaimedPayout[]) {
     const res = await deposit({ amount: Number(p.amount), service: p.service, receiver: p.receiver, reference: p.trx_id });

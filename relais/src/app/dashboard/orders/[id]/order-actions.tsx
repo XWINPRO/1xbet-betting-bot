@@ -27,12 +27,15 @@ export function OrderStatusActions({
   status,
   canEdit,
   hasActiveJob,
+  buyerMustConfirm = false,
   deliveryMode,
 }: {
   orderId: string;
   status: OrderStatus;
   canEdit: boolean;
   hasActiveJob: boolean;
+  /** Payée en ligne : « Livrée » est déclarée par le livreur ou confirmée par le client, jamais par la boutique. */
+  buyerMustConfirm?: boolean;
   deliveryMode: "delivery" | "pickup";
 }) {
   const { t } = useI18n();
@@ -44,6 +47,7 @@ export function OrderStatusActions({
   if (!canEdit) return null;
   const allowed = ORDER_TRANSITIONS[status].filter((s) => {
     if (s === "cancelled") return false;
+    if (buyerMustConfirm && s === "delivered") return false;
     if (hasActiveJob && ["handed_to_courier", "in_transit", "delivered", "delivery_failed"].includes(s)) return false;
     if (deliveryMode === "pickup" && ["handed_to_courier", "in_transit", "delivery_failed"].includes(s)) return false;
     return true;

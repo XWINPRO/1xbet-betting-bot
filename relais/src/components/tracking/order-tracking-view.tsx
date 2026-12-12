@@ -10,7 +10,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/page";
 import { TrackingView } from "@/components/tracking/tracking-view";
-import { EscrowPanel } from "@/components/tracking/escrow-panel";
+import { EscrowPanel, readBuyerKey, saveBuyerKey } from "@/components/tracking/escrow-panel";
 import { whatsappUrl } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
 import { msg } from "@/i18n/msg";
@@ -59,7 +59,17 @@ function useCountdown(dueAt: string | null, serverTime: string) {
   return Math.max(0, Math.round((new Date(dueAt).getTime() - (now - skew)) / 1000));
 }
 
-export function OrderTrackingView({ token, initial, paymentsEnabled }: { token: string; initial: OrderTrackingPayload; paymentsEnabled: boolean }) {
+export function OrderTrackingView({
+  token,
+  initial,
+  paymentsEnabled,
+  initialIsBuyer = false,
+}: {
+  token: string;
+  initial: OrderTrackingPayload;
+  paymentsEnabled: boolean;
+  initialIsBuyer?: boolean;
+}) {
   const { t, f } = useI18n();
   const [data, setData] = React.useState(initial);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -129,12 +139,13 @@ export function OrderTrackingView({ token, initial, paymentsEnabled }: { token: 
     async (m: PaymentMethod, p: string) => {
       setPayError(null);
       setStage("starting");
-      const res = await payOrderAction(token, { method: m, phone: p });
+      const res = await payOrderAction(token, { method: m, phone: p, key: readBuyerKey(token) });
       if (!res.ok) {
         setStage("idle");
         setPayError(res.error);
         return;
       }
+      if (res.data?.key) saveBuyerKey(token, res.data.key);
       setStage("waiting");
       void reload();
     },
@@ -250,7 +261,14 @@ export function OrderTrackingView({ token, initial, paymentsEnabled }: { token: 
       </section>
 
       {data.escrow && data.status !== "awaiting_payment" ? (
-        <EscrowPanel token={token} status={data.status} escrow={data.escrow} currency={data.currency} onChanged={() => void reload()} />
+        <EscrowPanel
+          token={token}
+          status={data.status}
+          escrow={data.escrow}
+          currency={data.currency}
+          initialIsBuyer={initialIsBuyer}
+          onChanged={() => void reload()}
+        />
       ) : null}
 
       {data.status === "awaiting_payment" ? (

@@ -222,8 +222,8 @@ export const ESCROW_STATUS: Record<"held" | "refund_requested" | "disputed" | "r
   held: { label: msg("Bloqué jusqu'à la réception"), tone: "accent" },
   refund_requested: { label: msg("Remboursement demandé"), tone: "warning" },
   disputed: { label: msg("Litige : décision de l'administration"), tone: "danger" },
-  releasing: { label: msg("Versement en cours"), tone: "accent" },
-  released: { label: msg("Versé au vendeur"), tone: "success" },
+  releasing: { label: msg("Ajouté au solde"), tone: "success" },
+  released: { label: msg("Ajouté au solde"), tone: "success" },
   refunding: { label: msg("Remboursement en cours"), tone: "warning" },
   refunded: { label: msg("Remboursé au client"), tone: "muted" },
 };

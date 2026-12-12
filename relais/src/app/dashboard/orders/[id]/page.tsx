@@ -79,6 +79,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         .eq("order_id", id)
         .maybeSingle()
     : { data: null };
+  // Paiement en ligne encore bloqué : seuls le livreur ou le client peuvent déclarer la commande livrée.
+  const { data: escrowState } = escrow
+    ? { data: { status: escrow.status } }
+    : await supabase.from("order_escrows").select("status").eq("order_id", id).maybeSingle();
+  const buyerMustConfirm = Boolean(escrowState && ["held", "refund_requested", "disputed"].includes(escrowState.status));
   const job = jobRes.data;
   const plan = await getStorePlan(ctx.storeId);
   // Position du livreur : uniquement via la fonction qui vérifie le plan.
@@ -167,7 +172,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <>
             <WhatsAppButton href={whatsappUrl(order.customer_phone, confirmationText)} label={t("Confirmer par WhatsApp")} />
             <WhatsAppButton href={whatsappUrl(order.customer_phone, trackingText)} label={t("Envoyer le lien de suivi")} />
-            <OrderStatusActions orderId={order.id} status={order.status} canEdit={canEdit} hasActiveJob={hasActiveJob} deliveryMode={order.delivery_mode as "delivery" | "pickup"} />
+            <OrderStatusActions
+              orderId={order.id}
+              status={order.status}
+              canEdit={canEdit}
+              hasActiveJob={hasActiveJob}
+              buyerMustConfirm={buyerMustConfirm}
+              deliveryMode={order.delivery_mode as "delivery" | "pickup"}
+            />
           </>
         }
       />
@@ -352,11 +364,18 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     ...(Number(escrow.commission_percent) > 0
                       ? [{ label: t("Commission ({pct} %)", { pct: Number(escrow.commission_percent) }), value: `− ${f.money(Math.round((Number(escrow.held_amount) * Number(escrow.commission_percent)) / 100), escrow.currency)}` }]
                       : []),
-                    ...(escrow.status === "held" && escrow.release_after ? [{ label: t("Versé au plus tard le"), value: f.dateTime(escrow.release_after) }] : []),
+                    ...(escrow.status === "held" && escrow.release_after ? [{ label: t("Ajouté à votre solde au plus tard le"), value: f.dateTime(escrow.release_after) }] : []),
+                    ...(["releasing", "released"].includes(escrow.status) && escrow.payout_amount != null
+                      ? [{ label: t("Ajouté à votre solde"), value: f.money(escrow.payout_amount, escrow.currency) }]
+                      : []),
                   ]}
                 />
                 {escrow.status === "held" && !escrow.release_after ? (
-                  <p className="text-ink-3">{t("L'argent vous sera versé après la livraison, quand le client aura confirmé la réception ou au bout de 48 heures.")}</p>
+                  <p className="text-ink-3">
+                    {order.delivery_mode === "pickup"
+                      ? t("Le client confirme le retrait depuis son téléphone (« J'ai bien reçu ») : l'argent s'ajoute alors à votre solde. Vous ne pouvez pas marquer vous-même cette commande comme retirée.")
+                      : t("Le livreur marque la commande livrée, puis le client confirme la réception depuis son téléphone (ou 48 heures passent) : l'argent s'ajoute alors à votre solde. Vous pouvez seulement indiquer que le colis est remis au livreur ou en cours de livraison.")}
+                  </p>
                 ) : null}
                 {escrow.status === "refund_requested" ? (
                   <>
