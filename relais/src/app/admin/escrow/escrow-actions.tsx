@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { resolveEscrowAction, retryPayoutAction } from "@/lib/actions/escrow";
+import { cancelWithdrawalAction, resolveEscrowAction, retryPayoutAction } from "@/lib/actions/escrow";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
@@ -19,8 +19,8 @@ export function ResolveEscrow({ escrowId }: { escrowId: string }) {
   async function decide(decision: "refund" | "release") {
     const question =
       decision === "refund"
-        ? t("Rembourser le client ? L'argent lui sera renvoyé sur le numéro qui a payé.")
-        : t("Payer le vendeur ? L'argent lui sera versé et le client ne pourra plus être remboursé par la plateforme.");
+        ? t("Rembourser le client ? L'argent lui sera renvoyé sur le numéro qui a payé, et la commande sera annulée si elle n'était pas livrée.")
+        : t("Payer le vendeur ? L'argent s'ajoutera à son solde et le client ne pourra plus être remboursé par la plateforme.");
     if (!window.confirm(question)) return;
     setPending(decision);
     const res = await resolveEscrowAction(escrowId, decision, note);
@@ -66,6 +66,32 @@ export function RetryPayout({ payoutId }: { payoutId: string }) {
       }}
     >
       {t("Relancer")}
+    </Button>
+  );
+}
+
+/** Annule un retrait bloqué : le montant revient sur le solde du vendeur. */
+export function CancelWithdrawal({ payoutId }: { payoutId: string }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      loading={pending}
+      onClick={async () => {
+        const note = window.prompt(t("Pourquoi annuler ce retrait ? (le vendeur pourra en refaire un)"));
+        if (note === null) return;
+        setPending(true);
+        const res = await cancelWithdrawalAction(payoutId, note);
+        setPending(false);
+        if (!res.ok) return toast.error(t(res.error));
+        toast.success(t(res.message ?? ""));
+        router.refresh();
+      }}
+    >
+      {t("Annuler le retrait")}
     </Button>
   );
 }

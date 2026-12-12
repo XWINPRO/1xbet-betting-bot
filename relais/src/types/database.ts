@@ -2337,8 +2337,13 @@ export type Database = {
         }
         Returns: Json
       }
-      confirm_order_received: { Args: { p_token: string }; Returns: Json }
-      request_order_refund: { Args: { p_reason: string; p_token: string }; Returns: Json }
+      confirm_order_received: { Args: { p_key?: string; p_token: string }; Returns: Json }
+      request_order_refund: { Args: { p_key?: string; p_reason: string; p_token: string }; Returns: Json }
+      order_buyer_status: { Args: { p_key: string; p_token: string }; Returns: boolean }
+      server_add_buyer_key: { Args: { p_key_hash: string; p_secret: string; p_transaction_id: string }; Returns: undefined }
+      get_store_balance: { Args: { p_store_id: string }; Returns: Json }
+      request_vendor_withdrawal: { Args: { p_amount: number; p_store_id: string }; Returns: Json }
+      admin_cancel_withdrawal: { Args: { p_note: string; p_payout_id: string }; Returns: undefined }
       vendor_respond_refund: { Args: { p_accept: boolean; p_note?: string; p_order_id: string }; Returns: undefined }
       admin_resolve_escrow: { Args: { p_decision: string; p_escrow_id: string; p_note: string }; Returns: undefined }
       admin_retry_payout: { Args: { p_payout_id: string }; Returns: undefined }

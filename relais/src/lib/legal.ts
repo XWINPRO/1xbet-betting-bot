@@ -114,9 +114,10 @@ const TERMS_FR: LegalDocument = {
       heading: "5. Paiements des clients",
       paragraphs: [
         "Selon les choix du commerçant, le client paie à la livraison ou en ligne par Mobile Money. Les paiements en ligne sont traités par MeSomb, prestataire de paiement. {app} ne voit ni ne conserve votre code Mobile Money. Une commande n'est confirmée qu'une fois le paiement validé par MeSomb.",
-        "Un paiement en ligne est conservé par {operator} et n'est versé au commerçant qu'après la livraison. Le client dispose alors de 48 heures pour confirmer la réception ou demander un remboursement depuis son lien de suivi. Sans réponse dans ce délai, la somme est versée au commerçant. Si le client demande un remboursement, le commerçant l'accepte ou le refuse ; en cas de désaccord, {operator} tranche.",
+        "Un paiement en ligne est conservé par {operator} jusqu'à la réception. Seul le client, depuis le téléphone qui a payé, peut confirmer la réception ou demander un remboursement ; le commerçant ne peut pas déclarer lui-même livrée une commande payée en ligne. Après la livraison, le client dispose de 48 heures pour le faire ; sans réponse dans ce délai, la somme revient au commerçant. Si le client demande un remboursement, le commerçant l'accepte ou le refuse ; en cas de désaccord, {operator} tranche. Un remboursement accordé avant la livraison annule la commande.",
+        "La somme qui revient au commerçant s'ajoute à son solde, qu'il retire quand il le souhaite sur son numéro Orange Money ou MTN, à partir du montant minimum affiché dans son espace. Les frais de l'opérateur pour chaque retrait sont déduits de son solde.",
         "Si une commande payée en ligne est annulée, le client est remboursé automatiquement sur le numéro qui a payé. Une commande non payée dans le délai affiché est annulée automatiquement et le stock est libéré.",
-        "Les frais du prestataire de paiement sont déduits de la somme versée au commerçant. Pour les boutiques au plan gratuit, {operator} prélève aussi une commission sur chaque vente payée en ligne ; son taux est affiché dans l'espace du commerçant.",
+        "Les frais du prestataire de paiement sont déduits de la somme qui revient au commerçant. Pour les boutiques au plan gratuit, {operator} prélève aussi une commission sur chaque vente payée en ligne ; son taux est affiché dans l'espace du commerçant.",
       ],
     },
     {
@@ -189,9 +190,10 @@ const TERMS_EN: LegalDocument = {
       heading: "5. Customer payments",
       paragraphs: [
         "Depending on the merchant's choices, the customer pays on delivery or online by Mobile Money. Online payments are processed by MeSomb, a payment provider. {app} never sees or stores your Mobile Money PIN. An order is confirmed only once MeSomb has validated the payment.",
-        "An online payment is held by {operator} and paid to the merchant only after delivery. The customer then has 48 hours to confirm receipt or request a refund from their tracking link. Without an answer within that time, the amount is paid to the merchant. If the customer requests a refund, the merchant accepts or refuses it; if they disagree, {operator} decides.",
+        "An online payment is held by {operator} until receipt. Only the customer, from the phone that paid, can confirm receipt or request a refund; the merchant cannot mark an order paid online as delivered. After delivery, the customer has 48 hours to do so; without an answer within that time, the amount goes to the merchant. If the customer requests a refund, the merchant accepts or refuses it; if they disagree, {operator} decides. A refund granted before delivery cancels the order.",
+        "The amount that goes to the merchant is added to their balance, which they withdraw whenever they like to their Orange Money or MTN number, from the minimum amount shown in their area. The operator's fees for each withdrawal are deducted from their balance.",
         "If an order paid online is cancelled, the customer is refunded automatically to the number that paid. An order not paid within the time shown is cancelled automatically and the stock is released.",
-        "The payment provider's fees are deducted from the amount paid to the merchant. For stores on the free plan, {operator} also takes a commission on each sale paid online; its rate is shown in the merchant's area.",
+        "The payment provider's fees are deducted from the amount that goes to the merchant. For stores on the free plan, {operator} also takes a commission on each sale paid online; its rate is shown in the merchant's area.",
       ],
     },
     {

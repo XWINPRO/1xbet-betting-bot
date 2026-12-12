@@ -197,4 +197,86 @@ export const payments: Record<string, string> = {
   "En attente de l'opérateur": "Waiting for the operator",
   "Envoyé": "Sent",
   "Échec, nouvel essai prévu": "Failed, retry scheduled",
+  // Solde vendeur, retraits, confirmation réservée au client
+  "Rembourser le client ? L'argent lui sera renvoyé sur le numéro qui a payé, et la commande sera annulée si elle n'était pas livrée.":
+    "Refund the customer? The money will be sent back to the number that paid, and the order will be cancelled if it was not delivered.",
+  "Payer le vendeur ? L'argent s'ajoutera à son solde et le client ne pourra plus être remboursé par la plateforme.":
+    "Pay the seller? The money will be added to their balance and the platform will no longer be able to refund the customer.",
+  "Pourquoi annuler ce retrait ? (le vendeur pourra en refaire un)": "Why cancel this withdrawal? (the seller can make a new one)",
+  "Annuler le retrait": "Cancel withdrawal",
+  "Soldes des vendeurs ({amount}), argent bloqué et envois en cours": "Seller balances ({amount}), held money and transfers in progress",
+  "Quand vous retirez de l'argent de votre compte MeSomb, gardez toujours au moins le montant « À ne pas retirer » : il appartient aux vendeurs (leurs soldes) et aux clients (argent bloqué). Votre part inclut {subs} d'abonnements et {comm} de commissions.":
+    "When you withdraw money from your MeSomb account, always keep at least the “Do not withdraw” amount: it belongs to sellers (their balances) and customers (held money). Your share includes {subs} of subscriptions and {comm} of commissions.",
+  "Payées mais pas livrées depuis plus de 7 jours": "Paid but not delivered for more than 7 days",
+  "Le client n'a pas confirmé la réception et aucun livreur n'a marqué la livraison. Contactez la boutique et le client, puis décidez.":
+    "The customer has not confirmed receipt and no courier has marked the delivery. Contact the store and the customer, then decide.",
+  "Payée le {date}": "Paid on {date}",
+  "Retraits et remboursements en cours": "Withdrawals and refunds in progress",
+  "Retrait du vendeur": "Seller withdrawal",
+  "Ajouté à votre solde au plus tard le": "Added to your balance by",
+  "Ajouté à votre solde": "Added to your balance",
+  "Le client confirme le retrait depuis son téléphone (« J'ai bien reçu ») : l'argent s'ajoute alors à votre solde. Vous ne pouvez pas marquer vous-même cette commande comme retirée.":
+    "The customer confirms the pickup from their phone (“I received it”): the money is then added to your balance. You cannot mark this order as picked up yourself.",
+  "Le livreur marque la commande livrée, puis le client confirme la réception depuis son téléphone (ou 48 heures passent) : l'argent s'ajoute alors à votre solde. Vous pouvez seulement indiquer que le colis est remis au livreur ou en cours de livraison.":
+    "The courier marks the order delivered, then the customer confirms receipt from their phone (or 48 hours pass): the money is then added to your balance. You can only mark the parcel as handed to the courier or out for delivery.",
+  "L'argent payé en ligne par vos clients est protégé jusqu'à la réception, puis ajouté à votre solde. Vous le retirez quand vous voulez sur votre Orange Money ou MTN.":
+    "Money your customers pay online is protected until receipt, then added to your balance. You withdraw it whenever you like to your Orange Money or MTN.",
+  "1. Le client paie en ligne : l'argent est conservé par la plateforme. 2. Le livreur marque la commande livrée, puis le client confirme la réception depuis son téléphone (il a 48 heures pour signaler un problème). 3. Dès qu'il confirme, ou à la fin du délai, l'argent s'ajoute à votre solde, moins les frais de paiement et la commission de {pct} % du plan gratuit. 4. Vous retirez votre solde quand vous voulez avec « Retirer mon argent ».":
+    "1. The customer pays online: the platform holds the money. 2. The courier marks the order delivered, then the customer confirms receipt from their phone (they have 48 hours to report a problem). 3. As soon as they confirm, or when the time is up, the money is added to your balance, minus payment fees and the {pct}% free-plan commission. 4. You withdraw your balance whenever you like with “Withdraw my money”.",
+  "1. Le client paie en ligne : l'argent est conservé par la plateforme. 2. Le livreur marque la commande livrée, puis le client confirme la réception depuis son téléphone (il a 48 heures pour signaler un problème). 3. Dès qu'il confirme, ou à la fin du délai, l'argent s'ajoute à votre solde, moins les frais de paiement. 4. Vous retirez votre solde quand vous voulez avec « Retirer mon argent ».":
+    "1. The customer pays online: the platform holds the money. 2. The courier marks the order delivered, then the customer confirms receipt from their phone (they have 48 hours to report a problem). 3. As soon as they confirm, or when the time is up, the money is added to your balance, minus payment fees. 4. You withdraw your balance whenever you like with “Withdraw my money”.",
+  "Solde disponible": "Available balance",
+  "Enregistrez d'abord le numéro qui reçoit vos retraits, plus bas.": "First save the number that receives your withdrawals, below.",
+  "Retrait possible à partir de {amount}.": "Withdrawals are possible from {amount}.",
+  "Vous pouvez retirer tout ou partie de ce montant.": "You can withdraw all or part of this amount.",
+  "Seul le propriétaire de la boutique peut retirer le solde.": "Only the store owner can withdraw the balance.",
+  "Retrait en cours": "Withdrawal in progress",
+  "Déjà retiré": "Already withdrawn",
+  "Numéro qui reçoit vos retraits": "Number that receives your withdrawals",
+  "De l'argent vous attend : enregistrez votre numéro pour pouvoir le retirer.": "Money is waiting for you: save your number to be able to withdraw it.",
+  "Ajouté au solde au plus tard le {date}": "Added to balance by {date}",
+  "Vos retraits": "Your withdrawals",
+  "Aucun retrait pour l'instant": "No withdrawals yet",
+  "Vers": "To",
+  "L'équipe de la plateforme s'en occupe.": "The platform team is handling it.",
+  "frais {amount}": "fees {amount}",
+  "Retirer mon argent": "Withdraw my money",
+  "Retirer de l'argent": "Withdraw money",
+  "Vers {operator} · {phone} ({name})": "To {operator} · {phone} ({name})",
+  "Retirer {amount}": "Withdraw {amount}",
+  "Votre solde disponible ne suffit pas pour ce retrait.": "Your available balance is not enough for this withdrawal.",
+  "Minimum : {amount}.": "Minimum: {amount}.",
+  "Disponible : {amount}": "Available: {amount}",
+  "Tout retirer": "Withdraw everything",
+  "Le montant arrive en entier sur votre numéro, en général en quelques minutes. Les frais de l'opérateur pour cet envoi sont ensuite retirés de votre solde.":
+    "The full amount reaches your number, usually within a few minutes. The operator's fees for this transfer are then deducted from your balance.",
+  "Rembourser le client ? L'argent de cette vente lui sera renvoyé et vous ne le recevrez pas. Si la commande n'est pas encore livrée, elle sera annulée.":
+    "Refund the customer? The money from this sale will be sent back to them and you will not receive it. If the order is not delivered yet, it will be cancelled.",
+  "Lien copié. Ne le donnez à personne : il permet de confirmer la réception à votre place.": "Link copied. Don't give it to anyone: it lets someone confirm receipt on your behalf.",
+  "Impossible de copier le lien sur ce navigateur.": "Unable to copy the link in this browser.",
+  "Livraison non effectuée": "Delivery not completed",
+  "Vos {amount} restent conservés par {app}. Si vous avez finalement reçu la commande, confirmez-le ; sinon, vous pouvez demander un remboursement.":
+    "Your {amount} is still held by {app}. If you did receive the order after all, confirm it; otherwise, you can request a refund.",
+  "Vos {amount} sont conservés par {app}. Dès que vous avez la commande en main, confirmez la réception : la boutique sera payée.":
+    "Your {amount} is held by {app}. As soon as you have the order in hand, confirm receipt: the store will be paid.",
+  "Les boutons « J'ai bien reçu » et « Signaler un problème » n'apparaissent que sur le téléphone qui a payé la commande, sans être connecté au compte de la boutique ou d'un livreur.":
+    "The “I received it” and “Report a problem” buttons only appear on the phone that paid for the order, when not signed in to the store's or a courier's account.",
+  "Commande qui n'arrive pas, que vous ne voulez plus… Soyez précis : la boutique et l'administration liront votre message. Si le remboursement est accordé, la commande est annulée.":
+    "Order not arriving, no longer wanted… Be specific: the store and the administration will read your message. If the refund is granted, the order is cancelled.",
+  "Copier mon lien personnel": "Copy my personal link",
+  "Indiquez un montant.": "Enter an amount.",
+  "Retrait demandé : l'argent arrive sur votre numéro dans quelques minutes.": "Withdrawal requested: the money will reach your number within a few minutes.",
+  "Retrait annulé : le montant est revenu sur le solde du vendeur.": "Withdrawal cancelled: the amount is back in the seller's balance.",
+  "Remboursement accepté : le client est remboursé automatiquement (et la commande est annulée si elle n'était pas encore livrée).":
+    "Refund accepted: the customer is refunded automatically (and the order is cancelled if it was not delivered yet).",
+  "Le montant est ajouté au solde du vendeur.": "The amount is added to the seller's balance.",
+  "Merci ! Le paiement est versé à la boutique.": "Thank you! The payment goes to the store.",
+  "Seule la personne qui a payé la commande peut faire cela, depuis le téléphone utilisé pour payer (sans être connectée au compte de la boutique ou d'un livreur).":
+    "Only the person who paid for the order can do this, from the phone used to pay (without being signed in to the store's or a courier's account).",
+  "Cette commande a été payée en ligne : c'est le livreur qui la marque livrée, ou le client qui confirme la réception. La boutique ne peut pas le faire elle-même.":
+    "This order was paid online: the courier marks it delivered, or the customer confirms receipt. The store cannot do it itself.",
+  "La commande n'est pas encore partie : vous pourrez confirmer la réception quand elle sera en route ou prête à retirer.":
+    "The order has not left yet: you can confirm receipt once it is on its way or ready for pickup.",
+  "Le montant est inférieur au minimum de retrait.": "The amount is below the minimum withdrawal.",
+  "Ajouté au solde": "Added to balance",
 };

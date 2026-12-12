@@ -92,6 +92,11 @@ const MESSAGES: Record<string, string> = {
   refund_not_possible: msg("Une demande est déjà en cours, ou le paiement a déjà été versé ou remboursé."),
   refund_window_closed: msg("Le délai pour demander un remboursement est dépassé : contactez la boutique."),
   payout_account_missing: msg("La boutique n'a pas encore enregistré son numéro de versement."),
+  buyer_only: msg("Seule la personne qui a payé la commande peut faire cela, depuis le téléphone utilisé pour payer (sans être connectée au compte de la boutique ou d'un livreur)."),
+  buyer_confirmation_required: msg("Cette commande a été payée en ligne : c'est le livreur qui la marque livrée, ou le client qui confirme la réception. La boutique ne peut pas le faire elle-même."),
+  order_not_shipped: msg("La commande n'est pas encore partie : vous pourrez confirmer la réception quand elle sera en route ou prête à retirer."),
+  withdrawal_too_small: msg("Le montant est inférieur au minimum de retrait."),
+  insufficient_balance: msg("Votre solde disponible ne suffit pas pour ce retrait."),
   invalid_input: msg("Données invalides."),
   // Auth
   "Invalid login credentials": msg("Adresse e-mail ou mot de passe incorrect."),

@@ -11,7 +11,7 @@ import { Panel, PanelHeader } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/badge";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
-import { PayoutAccountForm, RefundResponse } from "./payout-forms";
+import { PayoutAccountForm, RefundResponse, WithdrawButton } from "./payout-forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -42,7 +42,7 @@ export default async function PayoutsPage() {
   const { t, f } = await getI18n();
   const supabase = await createSupabaseServerClient();
 
-  const [plan, { data: setting }, { data: escrows }, { data: payouts }, account] = await Promise.all([
+  const [plan, { data: setting }, { data: escrows }, { data: payouts }, account, { data: balanceData }] = await Promise.all([
     getStorePlan(ctx.storeId),
     supabase.from("platform_settings").select("value").eq("key", "payments.free_commission_percent").maybeSingle(),
     supabase
@@ -55,29 +55,35 @@ export default async function PayoutsPage() {
       .limit(60),
     supabase
       .from("payouts")
-      .select("id, reference, amount, currency, status, receiver, last_error, created_at, completed_at, orders(reference)")
+      .select("id, reference, kind, amount, currency, status, service, receiver, provider_fee, last_error, created_at, completed_at, orders(reference)")
       .eq("store_id", ctx.storeId)
-      .eq("kind", "vendor_release")
+      .in("kind", ["vendor_withdrawal", "vendor_release"])
       .order("created_at", { ascending: false })
       .limit(30),
     ctx.isOwner ? supabase.rpc("get_store_payout_account", { p_store_id: ctx.storeId }).then((r) => r.data) : Promise.resolve(null),
+    supabase.rpc("get_store_balance", { p_store_id: ctx.storeId }),
   ]);
 
   const rows = (escrows ?? []) as unknown as EscrowRow[];
   const currency = rows[0]?.currency ?? "XAF";
-  const blocked = rows.filter((e) => ["held", "refund_requested", "disputed"].includes(e.status)).reduce((s, e) => s + Number(e.held_amount), 0);
-  const sending = (payouts ?? []).filter((p) => !["succeeded", "cancelled"].includes(p.status)).reduce((s, p) => s + Number(p.amount), 0);
-  const received = (payouts ?? []).filter((p) => p.status === "succeeded").reduce((s, p) => s + Number(p.amount), 0);
+  const balance = (balanceData ?? { available: 0, held: 0, withdrawing: 0, withdrawn: 0, min_withdrawal: 500 }) as {
+    available: number;
+    held: number;
+    withdrawing: number;
+    withdrawn: number;
+    min_withdrawal: number;
+  };
+  const available = Number(balance.available);
+  const minimum = Number(balance.min_withdrawal);
   const requests = rows.filter((e) => e.status === "refund_requested");
   const commission = plan.code === "free" ? Number(setting?.value ?? 5) : 0;
   const acct = account as { service: "MTN" | "ORANGE"; phone: string; holder_name: string } | null;
-  const waitingAccount = (payouts ?? []).some((p) => p.status === "waiting_account");
 
   return (
     <PageContainer>
       <PageHeader
         title={t("Paiements en ligne")}
-        description={t("L'argent payé en ligne par vos clients est protégé jusqu'à la réception, puis versé sur votre numéro Mobile Money.")}
+        description={t("L'argent payé en ligne par vos clients est protégé jusqu'à la réception, puis ajouté à votre solde. Vous le retirez quand vous voulez sur votre Orange Money ou MTN.")}
       />
 
       {!onlinePaymentsEnabled ? (
@@ -88,8 +94,8 @@ export default async function PayoutsPage() {
 
       <Notice tone="accent" className="mb-6" title={t("Comment ça marche")}>
         {commission > 0
-          ? t("1. Le client paie en ligne : l'argent est conservé par la plateforme. 2. Après la livraison, le client a 48 heures pour confirmer la réception ou signaler un problème. 3. Dès qu'il confirme, ou à la fin du délai, l'argent vous est versé automatiquement, moins les frais de paiement et la commission de {pct} % du plan gratuit.", { pct: commission })
-          : t("1. Le client paie en ligne : l'argent est conservé par la plateforme. 2. Après la livraison, le client a 48 heures pour confirmer la réception ou signaler un problème. 3. Dès qu'il confirme, ou à la fin du délai, l'argent vous est versé automatiquement, moins les frais de paiement.")}
+          ? t("1. Le client paie en ligne : l'argent est conservé par la plateforme. 2. Le livreur marque la commande livrée, puis le client confirme la réception depuis son téléphone (il a 48 heures pour signaler un problème). 3. Dès qu'il confirme, ou à la fin du délai, l'argent s'ajoute à votre solde, moins les frais de paiement et la commission de {pct} % du plan gratuit. 4. Vous retirez votre solde quand vous voulez avec « Retirer mon argent ».", { pct: commission })
+          : t("1. Le client paie en ligne : l'argent est conservé par la plateforme. 2. Le livreur marque la commande livrée, puis le client confirme la réception depuis son téléphone (il a 48 heures pour signaler un problème). 3. Dès qu'il confirme, ou à la fin du délai, l'argent s'ajoute à votre solde, moins les frais de paiement. 4. Vous retirez votre solde quand vous voulez avec « Retirer mon argent ».")}
         {commission > 0 ? (
           <>
             {" "}
@@ -100,22 +106,41 @@ export default async function PayoutsPage() {
         ) : null}
       </Notice>
 
+      <Panel className="mb-6">
+        <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[13px] font-medium text-ink-3">{t("Solde disponible")}</p>
+            <p className="text-3xl font-semibold tabular">{f.money(available, currency)}</p>
+            <p className="mt-1 text-[13px] text-ink-3">
+              {ctx.isOwner
+                ? !acct
+                  ? t("Enregistrez d'abord le numéro qui reçoit vos retraits, plus bas.")
+                  : available < minimum
+                    ? t("Retrait possible à partir de {amount}.", { amount: f.money(minimum, currency) })
+                    : t("Vous pouvez retirer tout ou partie de ce montant.")
+                : t("Seul le propriétaire de la boutique peut retirer le solde.")}
+            </p>
+          </div>
+          {ctx.isOwner ? <WithdrawButton available={available} minimum={minimum} currency={currency} account={acct} /> : null}
+        </div>
+      </Panel>
+
       <StatStrip className="mb-6">
-        <Stat label={t("Bloqué jusqu'à la réception")} value={f.money(blocked, currency)} tone={blocked > 0 ? "accent" : "default"} />
-        <Stat label={t("En cours de versement")} value={f.money(sending, currency)} />
-        <Stat label={t("Déjà reçu")} value={f.money(received, currency)} tone={received > 0 ? "success" : "default"} />
+        <Stat label={t("Bloqué jusqu'à la réception")} value={f.money(balance.held, currency)} tone={Number(balance.held) > 0 ? "accent" : "default"} />
+        <Stat label={t("Retrait en cours")} value={f.money(balance.withdrawing, currency)} />
+        <Stat label={t("Déjà retiré")} value={f.money(balance.withdrawn, currency)} tone={Number(balance.withdrawn) > 0 ? "success" : "default"} />
         <Stat label={t("Commission")} value={commission > 0 ? `${commission} %` : t("Aucune")} hint={commission > 0 ? t("Plan gratuit") : t("Plan payant")} />
       </StatStrip>
 
       {ctx.isOwner ? (
         <Panel className="mb-6">
           <PanelHeader
-            title={t("Numéro qui reçoit vos ventes")}
+            title={t("Numéro qui reçoit vos retraits")}
             description={t("Seul le propriétaire de la boutique peut le modifier. Chaque modification est enregistrée.")}
           />
-          {waitingAccount && !acct ? (
+          {available > 0 && !acct ? (
             <div className="px-5 pt-4">
-              <Notice tone="warning">{t("Des ventes attendent votre numéro pour vous être versées.")}</Notice>
+              <Notice tone="warning">{t("De l'argent vous attend : enregistrez votre numéro pour pouvoir le retirer.")}</Notice>
             </div>
           ) : null}
           <PayoutAccountForm initial={acct} />
@@ -179,7 +204,7 @@ export default async function PayoutsPage() {
                       <TD>
                         <StatusBadge map={ESCROW_STATUS} value={e.status} />
                         {e.status === "held" && e.release_after ? (
-                          <div className="mt-0.5 text-xs text-ink-3">{t("Versé au plus tard le {date}", { date: f.dateTime(e.release_after) })}</div>
+                          <div className="mt-0.5 text-xs text-ink-3">{t("Ajouté au solde au plus tard le {date}", { date: f.dateTime(e.release_after) })}</div>
                         ) : null}
                       </TD>
                       <TD align="right">{f.money(e.held_amount, e.currency)}</TD>
@@ -199,16 +224,16 @@ export default async function PayoutsPage() {
       </Panel>
 
       <Panel>
-        <PanelHeader title={t("Versements sur votre numéro")} />
+        <PanelHeader title={t("Vos retraits")} />
         {!payouts?.length ? (
-          <EmptyState compact title={t("Aucun versement pour l'instant")} />
+          <EmptyState compact title={t("Aucun retrait pour l'instant")} />
         ) : (
           <TableWrap>
             <Table>
               <THead>
                 <tr>
                   <TH>{t("Date")}</TH>
-                  <TH>{t("Commande")}</TH>
+                  <TH>{t("Vers")}</TH>
                   <TH>{t("Statut")}</TH>
                   <TH align="right">{t("Montant")}</TH>
                 </tr>
@@ -217,12 +242,29 @@ export default async function PayoutsPage() {
                 {payouts.map((p) => (
                   <TR key={p.id}>
                     <TD className="text-ink-3">{f.dateTime(p.completed_at ?? p.created_at)}</TD>
-                    <TD>{(p.orders as { reference: string } | null)?.reference ?? "—"}</TD>
+                    <TD>
+                      {p.receiver ? (
+                        <span className="tabular">
+                          {p.service === "MTN" ? "MTN" : p.service === "ORANGE" ? "Orange" : ""} {String(p.receiver).replace(/^\+237/, "")}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                      {p.kind === "vendor_release" && p.orders ? (
+                        <div className="text-xs text-ink-3">{t("Commande {ref}", { ref: (p.orders as { reference: string }).reference })}</div>
+                      ) : null}
+                    </TD>
                     <TD>
                       <StatusBadge map={PAYOUT_STATUS} value={p.status as keyof typeof PAYOUT_STATUS} />
+                      {p.status === "needs_attention" || p.status === "failed" ? (
+                        <div className="mt-0.5 text-xs text-ink-3">{t("L'équipe de la plateforme s'en occupe.")}</div>
+                      ) : null}
                     </TD>
                     <TD align="right" className="font-medium">
                       {f.money(p.amount, p.currency)}
+                      {Number(p.provider_fee) > 0 ? (
+                        <div className="text-xs font-normal text-ink-3">{t("frais {amount}", { amount: f.money(Number(p.provider_fee), p.currency) })}</div>
+                      ) : null}
                     </TD>
                   </TR>
                 ))}

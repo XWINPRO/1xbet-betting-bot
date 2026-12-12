@@ -50,6 +50,32 @@ export async function setPayoutAccountAction(input: unknown): Promise<ActionResu
   return ok(null, msg("Numéro de versement enregistré."));
 }
 
+/** Le propriétaire retire tout ou partie de son solde vers son numéro Mobile Money. */
+export async function requestWithdrawalAction(amount: number): Promise<ActionResult<{ reference: string; amount: number }>> {
+  const ctx = await getStoreContext();
+  if (!ctx.isOwner) return fail(msg("Action réservée au propriétaire."));
+  const value = Math.floor(Number(amount));
+  if (!Number.isFinite(value) || value <= 0) return fail(msg("Indiquez un montant."));
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("request_vendor_withdrawal", { p_store_id: ctx.storeId, p_amount: value });
+  if (error || !data) return fail(toUserMessage(error ?? { message: "unknown" }));
+  processSoon();
+  revalidatePath("/dashboard/payouts");
+  const res = data as { reference: string; amount: number };
+  return ok({ reference: res.reference, amount: Number(res.amount) }, msg("Retrait demandé : l'argent arrive sur votre numéro dans quelques minutes."));
+}
+
+/** L'administrateur annule un retrait bloqué : l'argent revient sur le solde du vendeur. */
+export async function cancelWithdrawalAction(payoutId: string, note: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!uuid.safeParse(payoutId).success) return fail(msg("Versement introuvable."));
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("admin_cancel_withdrawal", { p_payout_id: payoutId, p_note: (note ?? "").trim().slice(0, 500) });
+  if (error) return fail(toUserMessage(error));
+  revalidatePath("/admin/escrow");
+  return ok(null, msg("Retrait annulé : le montant est revenu sur le solde du vendeur."));
+}
+
 /** Le vendeur accepte ou refuse une demande de remboursement. */
 export async function respondRefundAction(orderId: string, accept: boolean, note: string): Promise<ActionResult> {
   if (!uuid.safeParse(orderId).success) return fail(msg("Commande introuvable."));
@@ -63,7 +89,12 @@ export async function respondRefundAction(orderId: string, accept: boolean, note
   if (accept) processSoon();
   revalidatePath("/dashboard/payouts");
   revalidatePath(`/dashboard/orders/${orderId}`);
-  return ok(null, accept ? msg("Remboursement accepté : le client est remboursé automatiquement.") : msg("Refus envoyé : l'administration va trancher."));
+  return ok(
+    null,
+    accept
+      ? msg("Remboursement accepté : le client est remboursé automatiquement (et la commande est annulée si elle n'était pas encore livrée).")
+      : msg("Refus envoyé : l'administration va trancher."),
+  );
 }
 
 /** L'administrateur tranche un litige : rembourser le client ou payer le vendeur. */
@@ -79,7 +110,7 @@ export async function resolveEscrowAction(escrowId: string, decision: "refund" |
   if (error) return fail(toUserMessage(error));
   processSoon();
   revalidatePath("/admin/escrow");
-  return ok(null, decision === "refund" ? msg("Le client va être remboursé.") : msg("Le vendeur va être payé."));
+  return ok(null, decision === "refund" ? msg("Le client va être remboursé.") : msg("Le montant est ajouté au solde du vendeur."));
 }
 
 /** L'administrateur relance un versement en échec. */
