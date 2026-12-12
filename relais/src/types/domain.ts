@@ -102,8 +102,24 @@ export type OrderTrackingPayload = {
     deposit_amount: number;
     due_at: string | null;
   };
+  /** Paiement en ligne conservé jusqu'à la réception (absent si rien n'a été payé en ligne). */
+  escrow: OrderEscrowPayload | null;
   delivery: TrackingPayload | null;
   delivery_token: string | null;
   events: { type: string; status: OrderStatus | null; payment_status: PaymentStatus | null; at: string }[];
   server_time: string;
+};
+
+export type EscrowStatus = "held" | "refund_requested" | "disputed" | "releasing" | "released" | "refunding" | "refunded";
+
+export type OrderEscrowPayload = {
+  status: EscrowStatus;
+  amount: number;
+  delivered_at: string | null;
+  release_after: string | null;
+  buyer_confirmed_at: string | null;
+  refund_requested_at: string | null;
+  vendor_response: "accepted" | "refused" | null;
+  can_confirm: boolean;
+  can_request_refund: boolean;
 };

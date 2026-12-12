@@ -11,7 +11,8 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { PlanCard } from "@/components/billing/plan-card";
 import { getI18n } from "@/i18n/server";
 import type { PaymentDetails } from "@/types/domain";
-import { CancelRequestButton, SubscribeButton } from "./subscribe";
+import { onlinePaymentsEnabled } from "@/lib/server-env";
+import { CancelRequestButton, OnlineSubscribeButton, SubscribeButton } from "./subscribe";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -28,13 +29,14 @@ export default async function BillingPage() {
     supabase.rpc("billing_payment_details"),
     supabase
       .from("store_subscriptions")
-      .select("id, reference, plan_code, months, amount, currency, status, payment_method, payment_reference, starts_at, ends_at, admin_note, created_at")
+      .select("id, reference, plan_code, months, amount, currency, status, payment_method, payment_reference, starts_at, ends_at, admin_note, created_at, provider")
       .eq("store_id", ctx.storeId)
       .order("created_at", { ascending: false })
       .limit(30),
   ]);
   const details = (payment ?? { payee_name: null, orange_money: null, mtn_momo: null }) as PaymentDetails;
-  const paymentReady = Boolean(details.orange_money || details.mtn_momo);
+  const online = onlinePaymentsEnabled;
+  const paymentReady = online || Boolean(details.orange_money || details.mtn_momo);
   const current = plans.find((p) => p.code === plan.code);
   const currentRank = current?.sort_order ?? 0;
   const pending = (history ?? []).find((s) => s.status === "pending");
@@ -73,11 +75,17 @@ export default async function BillingPage() {
           title={t("Demande {ref} en cours de vérification", { ref: pending.reference })}
           action={<CancelRequestButton id={pending.id} />}
         >
-          {t("Plan {plan} · {months} mois · {amount}. L'administration vérifie la réception du paiement puis active votre plan.", {
-            plan: t(PLAN_META[pending.plan_code]?.name ?? pending.plan_code),
-            months: pending.months,
-            amount: f.money(pending.amount, pending.currency),
-          })}
+          {pending.provider === "mesomb"
+            ? t("Plan {plan} · {months} mois · {amount}. Paiement en ligne en attente de validation sur votre téléphone : le plan s'active dès qu'il est confirmé.", {
+                plan: t(PLAN_META[pending.plan_code]?.name ?? pending.plan_code),
+                months: pending.months,
+                amount: f.money(pending.amount, pending.currency),
+              })
+            : t("Plan {plan} · {months} mois · {amount}. L'administration vérifie la réception du paiement puis active votre plan.", {
+                plan: t(PLAN_META[pending.plan_code]?.name ?? pending.plan_code),
+                months: pending.months,
+                amount: f.money(pending.amount, pending.currency),
+              })}
         </Notice>
       ) : null}
 
@@ -98,7 +106,14 @@ export default async function BillingPage() {
               current={isCurrent}
               highlight={p.code === "pro" && !isCurrent}
               action={
-                paid ? (
+                paid && online ? (
+                  <OnlineSubscribeButton
+                    plan={{ code: p.code, price_monthly: Number(p.price_monthly), currency: p.currency }}
+                    disabled={Boolean(pending) && pending?.provider !== "mesomb"}
+                    variant={isCurrent || p.sort_order < currentRank ? "secondary" : "primary"}
+                    label={isCurrent ? t("Renouveler") : p.sort_order > currentRank ? t("Passer à ce plan") : t("Choisir ce plan")}
+                  />
+                ) : paid ? (
                   <SubscribeButton
                     plan={{ code: p.code, price_monthly: Number(p.price_monthly), currency: p.currency }}
                     payment={details}

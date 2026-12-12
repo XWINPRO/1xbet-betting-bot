@@ -1370,6 +1370,10 @@ export type Database = {
       }
       store_subscriptions: {
         Row: {
+          external_reference: string | null
+          paid_at: string | null
+          provider: string
+          provider_fee: number
           admin_note: string | null
           amount: number
           created_at: string
@@ -1393,6 +1397,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          external_reference?: string | null
+          paid_at?: string | null
+          provider?: string
+          provider_fee?: number
           admin_note?: string | null
           amount?: number
           created_at?: string
@@ -1415,6 +1423,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          external_reference?: string | null
+          paid_at?: string | null
+          provider?: string
+          provider_fee?: number
           admin_note?: string | null
           amount?: number
           created_at?: string
@@ -1460,6 +1472,253 @@ export type Database = {
           },
           {
             foreignKeyName: "store_subscriptions_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_escrows: {
+        Row: {
+          admin_decision: string | null
+          admin_note: string | null
+          buyer_confirmed_at: string | null
+          commission_amount: number
+          commission_percent: number
+          created_at: string
+          currency: string
+          decided_at: string | null
+          decided_by: string | null
+          delivered_at: string | null
+          held_amount: number
+          id: string
+          order_id: string
+          payout_amount: number
+          provider_fees: number
+          refund_reason: string | null
+          refund_requested_at: string | null
+          refunded_at: string | null
+          release_after: string | null
+          released_at: string | null
+          status: string
+          store_id: string
+          updated_at: string
+          vendor_note: string | null
+          vendor_responded_at: string | null
+          vendor_response: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_decision?: string | null
+          admin_note?: string | null
+          buyer_confirmed_at?: string | null
+          commission_amount?: number
+          commission_percent?: number
+          created_at?: string
+          currency: string
+          decided_at?: string | null
+          decided_by?: string | null
+          delivered_at?: string | null
+          held_amount?: number
+          id?: string
+          order_id: string
+          payout_amount?: number
+          provider_fees?: number
+          refund_reason?: string | null
+          refund_requested_at?: string | null
+          refunded_at?: string | null
+          release_after?: string | null
+          released_at?: string | null
+          status?: string
+          store_id: string
+          updated_at?: string
+          vendor_note?: string | null
+          vendor_responded_at?: string | null
+          vendor_response?: string | null
+        }
+        Update: {
+          admin_decision?: string | null
+          admin_note?: string | null
+          buyer_confirmed_at?: string | null
+          commission_amount?: number
+          commission_percent?: number
+          created_at?: string
+          currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          delivered_at?: string | null
+          held_amount?: number
+          id?: string
+          order_id?: string
+          payout_amount?: number
+          provider_fees?: number
+          refund_reason?: string | null
+          refund_requested_at?: string | null
+          refunded_at?: string | null
+          release_after?: string | null
+          released_at?: string | null
+          status?: string
+          store_id?: string
+          updated_at?: string
+          vendor_note?: string | null
+          vendor_responded_at?: string | null
+          vendor_response?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_escrows_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_escrows_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payouts: {
+        Row: {
+          amount: number
+          attempts: number
+          claimed_at: string | null
+          completed_at: string | null
+          created_at: string
+          currency: string
+          escrow_id: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          next_attempt_at: string
+          order_id: string | null
+          provider_fee: number
+          provider_reference: string | null
+          provider_trx_id: string | null
+          receiver: string | null
+          receiver_name: string | null
+          reference: string
+          service: string | null
+          status: string
+          store_id: string | null
+          transaction_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          attempts?: number
+          claimed_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          currency: string
+          escrow_id?: string | null
+          id?: string
+          kind: string
+          last_error?: string | null
+          next_attempt_at?: string
+          order_id?: string | null
+          provider_fee?: number
+          provider_reference?: string | null
+          provider_trx_id?: string | null
+          receiver?: string | null
+          receiver_name?: string | null
+          reference: string
+          service?: string | null
+          status?: string
+          store_id?: string | null
+          transaction_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          attempts?: number
+          claimed_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          currency?: string
+          escrow_id?: string | null
+          id?: string
+          kind?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          order_id?: string | null
+          provider_fee?: number
+          provider_reference?: string | null
+          provider_trx_id?: string | null
+          receiver?: string | null
+          receiver_name?: string | null
+          reference?: string
+          service?: string | null
+          status?: string
+          store_id?: string | null
+          transaction_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payouts_escrow_id_fkey"
+            columns: ["escrow_id"]
+            isOneToOne: false
+            referencedRelation: "order_escrows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payouts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payouts_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payouts_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_payout_accounts: {
+        Row: {
+          holder_name: string
+          phone: string
+          service: string
+          store_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          holder_name: string
+          phone: string
+          service: string
+          store_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          holder_name?: string
+          phone?: string
+          service?: string
+          store_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_payout_accounts_store_id_fkey"
             columns: ["store_id"]
             isOneToOne: false
             referencedRelation: "stores"
@@ -1583,6 +1842,7 @@ export type Database = {
       }
       transactions: {
         Row: {
+          provider_fee: number
           amount: number
           confirmed_at: string | null
           confirmed_by: string | null
@@ -1604,6 +1864,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          provider_fee?: number
           amount: number
           confirmed_at?: string | null
           confirmed_by?: string | null
@@ -1624,6 +1885,7 @@ export type Database = {
           store_id?: string | null
         }
         Update: {
+          provider_fee?: number
           amount?: number
           confirmed_at?: string | null
           confirmed_by?: string | null
@@ -2030,11 +2292,61 @@ export type Database = {
         Args: {
           p_amount?: number
           p_any_reference: string
+          p_fee?: number
           p_provider_reference?: string
           p_secret: string
           p_succeeded: boolean
         }
         Returns: Json
+      }
+      server_tick_begin: { Args: { p_secret: string }; Returns: boolean }
+      server_claim_payouts: { Args: { p_limit?: number; p_secret: string }; Returns: Json }
+      server_payouts_to_check: { Args: { p_secret: string }; Returns: Json }
+      server_payout_result: {
+        Args: {
+          p_error?: string
+          p_fee?: number
+          p_payout_id: string
+          p_provider_reference?: string
+          p_secret: string
+          p_status: string
+        }
+        Returns: string
+      }
+      server_pending_collections: { Args: { p_secret: string }; Returns: Json }
+      server_get_subscription_payment: { Args: { p_reference: string; p_secret: string }; Returns: Json }
+      server_pending_subscription_payments: { Args: { p_secret: string }; Returns: Json }
+      server_confirm_subscription_payment: {
+        Args: {
+          p_amount?: number
+          p_fee?: number
+          p_provider_reference?: string
+          p_reference: string
+          p_secret: string
+          p_succeeded: boolean
+        }
+        Returns: string
+      }
+      start_subscription_payment: {
+        Args: {
+          p_method: Database["public"]["Enums"]["payment_method"]
+          p_months: number
+          p_payer_phone: string
+          p_plan_code: string
+          p_store_id: string
+        }
+        Returns: Json
+      }
+      confirm_order_received: { Args: { p_token: string }; Returns: Json }
+      request_order_refund: { Args: { p_reason: string; p_token: string }; Returns: Json }
+      vendor_respond_refund: { Args: { p_accept: boolean; p_note?: string; p_order_id: string }; Returns: undefined }
+      admin_resolve_escrow: { Args: { p_decision: string; p_escrow_id: string; p_note: string }; Returns: undefined }
+      admin_retry_payout: { Args: { p_payout_id: string }; Returns: undefined }
+      admin_payments_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_store_payout_account: { Args: { p_store_id: string }; Returns: Json }
+      set_store_payout_account: {
+        Args: { p_holder_name: string; p_phone: string; p_service: string; p_store_id: string }
+        Returns: undefined
       }
       server_create_online_payment: {
         Args: {

@@ -11,9 +11,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const ctx = await getStoreContext();
   const { t } = await getI18n();
   const supabase = await createSupabaseServerClient();
-  const [{ count: newOrders }, { count: unassigned }] = await Promise.all([
+  const canSeePayouts = ctx.can("orders.edit") || ctx.can("stats.view");
+  const [{ count: newOrders }, { count: unassigned }, { count: refundRequests }] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("store_id", ctx.storeId).eq("status", "new"),
     supabase.from("delivery_jobs").select("id", { count: "exact", head: true }).eq("store_id", ctx.storeId).eq("status", "pending"),
+    canSeePayouts
+      ? supabase.from("order_escrows").select("id", { count: "exact", head: true }).eq("store_id", ctx.storeId).eq("status", "refund_requested")
+      : Promise.resolve({ count: 0 }),
   ]);
 
   const canSeeCatalog = ctx.can("products.view") || ctx.can("products.manage") || ctx.can("orders.create");
@@ -40,6 +44,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       title: msg("Boutique"),
       items: [
         ...(ctx.isOwner ? [{ href: "/dashboard/storefront", label: msg("Boutique en ligne"), icon: "storefront" as const }] : []),
+        ...(canSeePayouts ? [{ href: "/dashboard/payouts", label: msg("Paiements en ligne"), icon: "payments" as const, badge: refundRequests ?? 0 }] : []),
         ...(ctx.can("stats.view") ? [{ href: "/dashboard/stats", label: msg("Statistiques"), icon: "stats" as const }] : []),
         ...(ctx.isOwner ? [{ href: "/dashboard/billing", label: msg("Abonnement"), icon: "billing" as const }] : []),
         ...(ctx.isOwner ? [{ href: "/dashboard/settings", label: msg("Paramètres"), icon: "settings" as const }] : []),

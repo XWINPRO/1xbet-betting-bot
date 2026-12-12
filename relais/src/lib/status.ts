@@ -216,3 +216,25 @@ export function toneOf<T extends string>(map: Record<T, Meta>, key: T | null | u
   if (!key || !(key in map)) return { label: key ?? "—", tone: "neutral" };
   return map[key];
 }
+
+/** Paiement en ligne conservé jusqu'à la réception. */
+export const ESCROW_STATUS: Record<"held" | "refund_requested" | "disputed" | "releasing" | "released" | "refunding" | "refunded", Meta> = {
+  held: { label: msg("Bloqué jusqu'à la réception"), tone: "accent" },
+  refund_requested: { label: msg("Remboursement demandé"), tone: "warning" },
+  disputed: { label: msg("Litige : décision de l'administration"), tone: "danger" },
+  releasing: { label: msg("Versement en cours"), tone: "accent" },
+  released: { label: msg("Versé au vendeur"), tone: "success" },
+  refunding: { label: msg("Remboursement en cours"), tone: "warning" },
+  refunded: { label: msg("Remboursé au client"), tone: "muted" },
+};
+
+export const PAYOUT_STATUS: Record<"waiting_account" | "queued" | "processing" | "pending" | "succeeded" | "failed" | "needs_attention" | "cancelled", Meta> = {
+  waiting_account: { label: msg("Numéro de versement manquant"), tone: "warning" },
+  queued: { label: msg("Prêt à envoyer"), tone: "accent" },
+  processing: { label: msg("Envoi en cours"), tone: "accent" },
+  pending: { label: msg("En attente de l'opérateur"), tone: "accent" },
+  succeeded: { label: msg("Envoyé"), tone: "success" },
+  failed: { label: msg("Échec, nouvel essai prévu"), tone: "warning" },
+  needs_attention: { label: msg("À vérifier"), tone: "danger" },
+  cancelled: { label: msg("Annulé"), tone: "muted" },
+};

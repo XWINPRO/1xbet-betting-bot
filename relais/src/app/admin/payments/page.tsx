@@ -40,7 +40,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
     <PageContainer>
       <PageHeader title={t("Paiements")} description={t("Historique des transactions enregistrées sur la plateforme.")} />
       <Notice tone="neutral" className="mb-5">
-        {t("Paiements des commandes enregistrés par les boutiques : à la livraison ou manuels (mobile money vérifié à réception). Aucune transaction n'est simulée. Les abonnements se gèrent dans Abonnements.")}
+        {t("Toutes les transactions des commandes : paiements en ligne MeSomb (confirmés automatiquement) et paiements enregistrés par les boutiques (à la livraison ou manuels). Les versements aux vendeurs et les litiges sont dans Argent en ligne.")}
       </Notice>
       <Panel>
         <div className="border-b border-line px-5 pt-2">

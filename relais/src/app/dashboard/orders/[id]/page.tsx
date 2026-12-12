@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getStorePlan } from "@/lib/data/plan";
 import { formatPhone, telHref } from "@/lib/phone";
 import { toLatLng, googleMapsDirectionsUrl } from "@/lib/geo";
-import { ORDER_SOURCE, ORDER_STATUS } from "@/lib/status";
+import { ESCROW_STATUS, ORDER_SOURCE, ORDER_STATUS } from "@/lib/status";
 import { whatsappUrl, waMessages } from "@/lib/whatsapp";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Panel, PanelHeader, DescriptionList } from "@/components/ui/panel";
@@ -18,6 +18,7 @@ import { RealtimeRefresher } from "@/components/realtime/realtime-refresher";
 import { OrderStatusActions, WhatsAppButton } from "./order-actions";
 import { DeliveryPanel, type PanelJob } from "./delivery-panel";
 import { PaymentPanel } from "./payment-panel";
+import { RefundResponse } from "@/app/dashboard/payouts/payout-forms";
 import { OrderTimeline } from "./order-timeline";
 import { EditOrderDetails, EditOrderItems } from "./edit-order";
 import type { BoardCourier, ProductVariant } from "@/types/domain";
@@ -71,6 +72,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   ]);
 
   const site = await getSiteUrl();
+  const { data: escrow } = showAmounts
+    ? await supabase
+        .from("order_escrows")
+        .select("status, held_amount, provider_fees, commission_percent, commission_amount, payout_amount, release_after, refund_reason, vendor_note, currency")
+        .eq("order_id", id)
+        .maybeSingle()
+    : { data: null };
   const job = jobRes.data;
   const plan = await getStorePlan(ctx.storeId);
   // Position du livreur : uniquement via la fonction qui vérifie le plan.
@@ -333,6 +341,38 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             staleAfterSeconds={staleAfter}
             plan={{ tracking: plan.tracking, maxCouriers: plan.max_couriers, isOwner: ctx.isOwner }}
           />
+          {escrow ? (
+            <Panel>
+              <PanelHeader title={t("Paiement en ligne protégé")} actions={<StatusBadge map={ESCROW_STATUS} value={escrow.status as keyof typeof ESCROW_STATUS} />} />
+              <div className="flex flex-col gap-3 px-5 py-4 text-[13.5px]">
+                <DescriptionList
+                  items={[
+                    { label: t("Payé par le client"), value: f.money(escrow.held_amount, escrow.currency) },
+                    ...(Number(escrow.provider_fees) > 0 ? [{ label: t("Frais de paiement"), value: `− ${f.money(escrow.provider_fees, escrow.currency)}` }] : []),
+                    ...(Number(escrow.commission_percent) > 0
+                      ? [{ label: t("Commission ({pct} %)", { pct: Number(escrow.commission_percent) }), value: `− ${f.money(Math.round((Number(escrow.held_amount) * Number(escrow.commission_percent)) / 100), escrow.currency)}` }]
+                      : []),
+                    ...(escrow.status === "held" && escrow.release_after ? [{ label: t("Versé au plus tard le"), value: f.dateTime(escrow.release_after) }] : []),
+                  ]}
+                />
+                {escrow.status === "held" && !escrow.release_after ? (
+                  <p className="text-ink-3">{t("L'argent vous sera versé après la livraison, quand le client aura confirmé la réception ou au bout de 48 heures.")}</p>
+                ) : null}
+                {escrow.status === "refund_requested" ? (
+                  <>
+                    <p>
+                      <span className="text-ink-3">{t("Le client demande un remboursement :")}</span> « {escrow.refund_reason} »
+                    </p>
+                    {canEdit ? <RefundResponse orderId={order.id} /> : null}
+                  </>
+                ) : null}
+                {escrow.status === "disputed" ? <p className="text-ink-3">{t("Vous avez refusé le remboursement, ou n'avez pas répondu : l'administration va trancher.")}</p> : null}
+                <Link href="/dashboard/payouts" className="text-[13px] font-medium text-accent hover:underline">
+                  {t("Voir tous les paiements en ligne")}
+                </Link>
+              </div>
+            </Panel>
+          ) : null}
           {showAmounts ? (
             <PaymentPanel
               orderId={order.id}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { mapServices, onlinePaymentsEnabled } from "@/lib/server-env";
+import { mapServices, mesombKeysStatus, onlinePaymentsEnabled } from "@/lib/server-env";
 import { paymentsLinked } from "@/lib/payments/online";
 import { linkOnlinePaymentsAction } from "@/lib/actions/admin";
 import { ConfirmAction } from "@/components/admin/confirm-action";
@@ -25,8 +25,27 @@ const GROUP_GPS = msg("Géolocalisation");
 const GROUP_AVAILABILITY = msg("Disponibilité");
 const GROUP_OTHER = msg("Autres");
 const GROUP_LEGAL = msg("Informations légales");
+const GROUP_PAYMENTS = msg("Paiement en ligne");
 
 const SETTINGS: Record<string, SettingMeta> = {
+  "payments.free_commission_percent": {
+    label: msg("Commission sur les ventes (plan gratuit)"),
+    description: msg("Pourcentage prélevé sur chaque vente payée en ligne par une boutique au plan gratuit. Les plans payants n'en paient pas. Entre 0 et 50."),
+    unit: "%",
+    group: GROUP_PAYMENTS,
+  },
+  "payments.escrow_hours": {
+    label: msg("Délai de réclamation du client"),
+    description: msg("Après la livraison, le client a ce délai pour confirmer la réception ou demander un remboursement. Ensuite, le vendeur est payé automatiquement."),
+    unit: "h",
+    group: GROUP_PAYMENTS,
+  },
+  "payments.tick_url": {
+    label: msg("Adresse de traitement des paiements"),
+    description: msg("Adresse du site appelée par la base pour envoyer les versements. À changer seulement si le nom de domaine du site change."),
+    group: GROUP_PAYMENTS,
+    placeholder: "https://…/api/payments/tick",
+  },
   "legal.operator_name": {
     label: msg("Nom de l'exploitant"),
     description: msg("Affiché dans les conditions d'utilisation et la politique de confidentialité."),
@@ -59,13 +78,13 @@ const SETTINGS: Record<string, SettingMeta> = {
   },
   "billing.orange_money_number": {
     label: msg("Numéro Orange Money"),
-    description: msg("Numéro qui reçoit les paiements d'abonnement. Laissez vide pour ne pas proposer ce moyen."),
+    description: msg("Utilisé seulement si le paiement en ligne est coupé : le commerçant envoie l'argent à ce numéro puis vous validez à la main."),
     group: GROUP_BILLING,
     placeholder: "6 90 00 00 00",
   },
   "billing.mtn_momo_number": {
     label: msg("Numéro MTN Mobile Money"),
-    description: msg("Numéro qui reçoit les paiements d'abonnement. Laissez vide pour ne pas proposer ce moyen."),
+    description: msg("Utilisé seulement si le paiement en ligne est coupé : le commerçant envoie l'argent à ce numéro puis vous validez à la main."),
     group: GROUP_BILLING,
     placeholder: "6 70 00 00 00",
   },
@@ -170,13 +189,17 @@ export default async function AdminSettingsPage() {
                   value: wa.configured ? <Badge tone="success">{t("Configurée")}</Badge> : <Badge tone="neutral">{t("Non configurée — liens wa.me utilisés")}</Badge>,
                 },
                 {
-                  label: t("Paiement Mobile Money en ligne (Notch Pay)"),
+                  label: t("Paiement Mobile Money en ligne (MeSomb)"),
                   value: !onlinePaymentsEnabled ? (
-                    <Badge tone="neutral">{t("Non configuré — ajoutez NOTCHPAY_PUBLIC_KEY dans Vercel")}</Badge>
+                    <Badge tone="neutral">
+                      {mesombKeysStatus.application || mesombKeysStatus.access || mesombKeysStatus.secret
+                        ? t("Clés incomplètes : il faut MESOMB_APPLICATION_KEY, MESOMB_ACCESS_KEY et MESOMB_SECRET_KEY")
+                        : t("Non configuré — ajoutez les clés MeSomb dans Vercel")}
+                    </Badge>
                   ) : linked ? (
                     <Badge tone="success">{t("Connecté")}</Badge>
                   ) : (
-                    <Badge tone="warning">{t("Clé présente, à connecter")}</Badge>
+                    <Badge tone="warning">{t("Clés présentes, à connecter")}</Badge>
                   ),
                 },
               ]}
@@ -186,13 +209,13 @@ export default async function AdminSettingsPage() {
             <div className="flex flex-col items-start gap-2 border-t border-line px-5 py-4">
               <p className="text-[13px] text-ink-3">
                 {linked
-                  ? t("Le site et la base sont reliés : les paiements Orange Money et MTN MoMo se confirment seuls.")
+                  ? t("Le site et la base sont reliés : les paiements se confirment seuls et les vendeurs sont payés automatiquement.")
                   : t("Dernière étape : relier le site à la base pour que les paiements se confirment seuls. Aucun secret à saisir.")}
               </p>
               <ConfirmAction
                 label={linked ? t("Reconnecter le paiement en ligne") : t("Connecter le paiement en ligne")}
                 title={t("Connecter le paiement en ligne")}
-                description={t("Le serveur enregistre l'empreinte de sa clé interne dans la base. À refaire seulement si la clé Notch Pay change.")}
+                description={t("Le serveur enregistre l'empreinte de sa clé interne dans la base. À refaire seulement si la clé secrète MeSomb change.")}
                 confirmLabel={t("Connecter")}
                 variant={linked ? "secondary" : "primary"}
                 action={linkOnlinePaymentsAction}

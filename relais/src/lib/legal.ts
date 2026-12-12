@@ -106,15 +106,17 @@ const TERMS_FR: LegalDocument = {
     {
       heading: "4. Abonnements des commerçants",
       paragraphs: [
-        "L'ouverture d'une boutique est gratuite. Les plans payants (livreurs, suivi en direct) sont affichés avec leur prix en FCFA dans l'espace Abonnement. Ils se paient par Orange Money ou MTN MoMo aux numéros indiqués, puis sont activés après vérification de la réception du paiement.",
+        "L'ouverture d'une boutique est gratuite. Les plans payants (livreurs, suivi en direct) sont affichés avec leur prix en FCFA dans l'espace Abonnement. Ils se paient en ligne par Orange Money ou MTN MoMo et sont activés dès que le paiement est confirmé.",
         "Un abonnement court jusqu'à la fin de la période payée. Il n'est pas remboursé une fois activé, sauf erreur de notre part. À l'échéance, la boutique repasse au plan gratuit : rien n'est supprimé, mais les fonctions payantes sont bloquées.",
       ],
     },
     {
       heading: "5. Paiements des clients",
       paragraphs: [
-        "Selon les choix du commerçant, le client paie à la livraison ou en ligne par Mobile Money. Les paiements en ligne sont traités par Notch Pay, prestataire de paiement. {app} ne voit ni ne conserve votre code Mobile Money. Une commande n'est confirmée qu'une fois le paiement validé par Notch Pay.",
-        "Une commande non payée dans le délai affiché est annulée automatiquement et le stock est libéré. Un paiement arrivé après l'annulation est signalé au commerçant pour remboursement.",
+        "Selon les choix du commerçant, le client paie à la livraison ou en ligne par Mobile Money. Les paiements en ligne sont traités par MeSomb, prestataire de paiement. {app} ne voit ni ne conserve votre code Mobile Money. Une commande n'est confirmée qu'une fois le paiement validé par MeSomb.",
+        "Un paiement en ligne est conservé par {operator} et n'est versé au commerçant qu'après la livraison. Le client dispose alors de 48 heures pour confirmer la réception ou demander un remboursement depuis son lien de suivi. Sans réponse dans ce délai, la somme est versée au commerçant. Si le client demande un remboursement, le commerçant l'accepte ou le refuse ; en cas de désaccord, {operator} tranche.",
+        "Si une commande payée en ligne est annulée, le client est remboursé automatiquement sur le numéro qui a payé. Une commande non payée dans le délai affiché est annulée automatiquement et le stock est libéré.",
+        "Les frais du prestataire de paiement sont déduits de la somme versée au commerçant. Pour les boutiques au plan gratuit, {operator} prélève aussi une commission sur chaque vente payée en ligne ; son taux est affiché dans l'espace du commerçant.",
       ],
     },
     {
@@ -179,15 +181,17 @@ const TERMS_EN: LegalDocument = {
     {
       heading: "4. Merchant subscriptions",
       paragraphs: [
-        "Opening a store is free. Paid plans (couriers, live tracking) are shown with their price in FCFA in the Subscription area. They are paid by Orange Money or MTN MoMo to the numbers shown, then activated once the payment has been checked.",
+        "Opening a store is free. Paid plans (couriers, live tracking) are shown with their price in FCFA in the Subscription area. They are paid online by Orange Money or MTN MoMo and activated as soon as the payment is confirmed.",
         "A subscription runs until the end of the paid period. It is not refunded once activated, unless we made a mistake. When it ends, the store goes back to the free plan: nothing is deleted, but paid features are blocked.",
       ],
     },
     {
       heading: "5. Customer payments",
       paragraphs: [
-        "Depending on the merchant's choices, the customer pays on delivery or online by Mobile Money. Online payments are processed by Notch Pay, a payment provider. {app} never sees or stores your Mobile Money PIN. An order is confirmed only once Notch Pay has validated the payment.",
-        "An order not paid within the time shown is cancelled automatically and the stock is released. A payment that arrives after cancellation is flagged to the merchant for a refund.",
+        "Depending on the merchant's choices, the customer pays on delivery or online by Mobile Money. Online payments are processed by MeSomb, a payment provider. {app} never sees or stores your Mobile Money PIN. An order is confirmed only once MeSomb has validated the payment.",
+        "An online payment is held by {operator} and paid to the merchant only after delivery. The customer then has 48 hours to confirm receipt or request a refund from their tracking link. Without an answer within that time, the amount is paid to the merchant. If the customer requests a refund, the merchant accepts or refuses it; if they disagree, {operator} decides.",
+        "If an order paid online is cancelled, the customer is refunded automatically to the number that paid. An order not paid within the time shown is cancelled automatically and the stock is released.",
+        "The payment provider's fees are deducted from the amount paid to the merchant. For stores on the free plan, {operator} also takes a commission on each sale paid online; its rate is shown in the merchant's area.",
       ],
     },
     {
@@ -257,7 +261,7 @@ const PRIVACY_FR: LegalDocument = {
       bullets: [
         "Le commerçant chez qui vous commandez voit votre commande et vos coordonnées. Les autres boutiques n'y ont pas accès.",
         "Le livreur chargé de la course voit le nom, le téléphone et l'adresse du destinataire.",
-        "Nos prestataires techniques, uniquement pour faire fonctionner le service : Supabase (base de données, hébergée en Europe), Vercel (hébergement du site, serveurs aux États-Unis), Notch Pay (paiements Mobile Money) et OpenStreetMap (fonds de carte).",
+        "Nos prestataires techniques, uniquement pour faire fonctionner le service : Supabase (base de données, hébergée en Europe), Vercel (hébergement du site, serveurs aux États-Unis), MeSomb (paiements Mobile Money) et OpenStreetMap (fonds de carte).",
       ],
       paragraphs: [
         "Ces prestataires étant en partie situés hors du Cameroun, certaines données y sont transférées et traitées, avec leurs mesures de sécurité.",
@@ -323,7 +327,7 @@ const PRIVACY_EN: LegalDocument = {
       bullets: [
         "The merchant you order from sees your order and contact details. Other stores cannot see them.",
         "The courier assigned to the trip sees the recipient's name, phone and address.",
-        "Our technical providers, only to run the service: Supabase (database, hosted in Europe), Vercel (site hosting, servers in the United States), Notch Pay (Mobile Money payments) and OpenStreetMap (base maps).",
+        "Our technical providers, only to run the service: Supabase (database, hosted in Europe), Vercel (site hosting, servers in the United States), MeSomb (Mobile Money payments) and OpenStreetMap (base maps).",
       ],
       paragraphs: ["As some of these providers are outside Cameroon, some data is transferred and processed there, under their security measures."],
     },

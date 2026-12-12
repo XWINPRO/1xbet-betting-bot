@@ -15,10 +15,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const viewer = await requireAdmin();
   const { t } = await getI18n();
   const supabase = await createSupabaseServerClient();
-  const [{ count: subscriptions }, { count: claims }, { count: txs }] = await Promise.all([
-    supabase.from("store_subscriptions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+  const [{ count: subscriptions }, { count: claims }, { count: txs }, { count: disputes }, { count: stuckPayouts }] = await Promise.all([
+    supabase.from("store_subscriptions").select("id", { count: "exact", head: true }).eq("status", "pending").eq("provider", "manual"),
     supabase.from("claims").select("id", { count: "exact", head: true }).in("status", ["open", "investigating"]),
-    supabase.from("transactions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("transactions").select("id", { count: "exact", head: true }).eq("status", "pending").eq("provider", "manual"),
+    supabase.from("order_escrows").select("id", { count: "exact", head: true }).eq("status", "disputed"),
+    supabase.from("payouts").select("id", { count: "exact", head: true }).eq("status", "needs_attention"),
   ]);
   const sections: ShellSection[] = [
     { items: [{ href: "/admin", label: msg("Vue globale"), icon: "overview", exact: true }] },
@@ -34,7 +36,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       items: [
         { href: "/admin/deliveries", label: msg("Livraisons"), icon: "deliveries" },
         { href: "/admin/orders", label: msg("Commandes"), icon: "orders" },
-        { href: "/admin/payments", label: msg("Paiements"), icon: "payments", badge: txs ?? 0 },
+        { href: "/admin/escrow", label: msg("Argent en ligne"), icon: "payments", badge: (disputes ?? 0) + (stuckPayouts ?? 0) },
+        { href: "/admin/payments", label: msg("Transactions"), icon: "payments", badge: txs ?? 0 },
         { href: "/admin/claims", label: msg("Réclamations"), icon: "claims", badge: claims ?? 0 },
       ],
     },
